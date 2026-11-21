@@ -15,3 +15,53 @@ obligations:
         then: The trial runs the regenerated application and its native checks.
           The regenerated report shows coverage and the results observed in that run
           under the original scenario IDs. Without a fresh trial, this scenario is unverified.
+
+  install-in-project:
+    promise: A developer can run the Obligated installer from their project root
+      to add the enforcement contract at contract/contract.yml, an empty contract/system.yml,
+      and the skill at .agents/skills/obligated/SKILL.md. The installer preserves existing
+      project files and tells the developer how to invoke agent setup.
+    scenarios:
+      fresh-install:
+        given: The current project has no Obligated files.
+        when: The developer runs the local installer from the project root.
+        then: The project contains the shipped enforcement contract and skill at their
+          declared paths and an empty contract/system.yml.
+      streamed-install:
+        given: The current project has no Obligated files.
+        when: The developer pipes the standalone installer to sh from the project root.
+        then: The project contains the shipped enforcement contract and skill at their
+          declared paths and an empty contract/system.yml.
+      repeat-install:
+        given: All starter files are present and the owner has edited contract/system.yml.
+        when: The developer runs the installer again.
+        then: Every existing project file retains its contents, including the owner's edits.
+      restore-missing-file:
+        given: An installed project is missing .agents/skills/obligated/SKILL.md.
+        when: The developer runs the installer again.
+        then: The skill file at that path matches the copy shipped with the installer.
+
+  set-up-contract-enforcement:
+    promise: Using the installed Obligated skill, an agent can set up enforcement
+      in the project's native test stack and give the developer one command
+      to run the checks again from the project root.
+    scenarios:
+      empty-project:
+        given: Obligated is installed, contract/system.yml is empty, and the project
+          has no test stack yet.
+        when: The developer asks the agent to set up enforcement and selects a stack
+          when prompted.
+        then: The agent runs the selected stack's native checks and produces a report for the
+          enforcement contract while contract/system.yml remains empty.
+      existing-project:
+        given: The project has a native test suite and an agreed product scenario
+          with a mapped test.
+        when: The agent sets up enforcement using the existing suite and runs the checks.
+        then: The report includes the enforcement scenarios and the native test result
+          for the agreed product scenario under its original full ID.
+      rerun-from-project-root:
+        given: Setup supplied a command, and a mapped test that passed during setup
+          now fails an assertion.
+        when: The developer runs that command from the project root.
+        then: The new report shows the assertion failure observed by the native runner
+          under the test's original scenario ID.
