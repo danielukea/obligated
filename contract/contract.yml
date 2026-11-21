@@ -1,0 +1,58 @@
+id: obligated/enforcement
+system: Contract enforcement
+responsibility: Give the owner confidence that the contract has been fulfilled
+  by showing which scenarios the tests cover and what those tests observed.
+obligations:
+  identify-promises:
+    promise: Each YAML contract names its system and identifies each observable
+      promise as <contract-id>#<obligation-key> and each scenario as
+      <contract-id>#<obligation-key>/<scenario-key>.
+    scenarios:
+      move-contract:
+        given: A contract with ID shop defines an empty-cart scenario under checkout.
+        when: The contract file moves to another directory.
+        then: The full IDs remain shop#checkout and shop#checkout/empty-cart.
+
+  cover-scenarios:
+    promise: A scenario is covered when its full ID maps to one or more tests
+      that check its expected outcome. The tests can run in any project-native suite.
+      A contract is fully covered when every scenario has such a mapping, regardless of test results.
+    scenarios:
+      frontend-and-backend-suites:
+        given: A form scenario maps to frontend tests for its validation message,
+          and a storage scenario maps to backend tests for its saved value.
+        when: Coverage is reported before either suite runs.
+        then: Both scenarios count as covered. Both still lack execution evidence.
+
+  report-every-obligation:
+    promise: Every completed run, including one with failing tests, writes its JSON report
+      to .obligated/report.json relative to the project root. It prints a short summary
+      with the covered and total scenario counts, the fulfillment verdict, and the report path.
+      In Git projects, the project's Git ignore rules exclude the report.
+      The report accounts for every declared obligation and scenario by full ID.
+      It reports the contract as fulfilled only when every scenario is covered and
+      all mapped tests have run and passed.
+    scenarios:
+      missing-check:
+        given: An obligation has two scenarios, and only one maps to tests.
+        when: All mapped tests pass.
+        then: The report shows one of two scenarios covered, the passing evidence,
+          and the full ID of the uncovered scenario.
+      observed-violation:
+        given: A contract has two scenarios, each mapped to one native test.
+        when: Both tests run, one passes, and the other fails an assertion.
+        then: The report shows two of two scenarios covered and marks the contract unfulfilled.
+          It identifies the failed test, its scenario and obligation by full ID,
+          and the assertion failure recorded by the test runner. The printed summary
+          shows 2/2 covered, an unfulfilled verdict, and .obligated/report.json.
+      referenced-contract:
+        given: A root contract has one mapped scenario and references a child contract
+          with one uncovered scenario.
+        when: The owner evaluates the root contract and the mapped test passes.
+        then: The report shows one of two scenarios covered, identifies the child's
+          uncovered scenario by full ID, and marks the root contract unfulfilled.
+      git-ignored-report:
+        given: A Git project has one scenario mapped to one native test.
+        when: The test passes and the run completes.
+        then: The JSON report at .obligated/report.json records the fulfilled verdict.
+          The project's Git ignore rules exclude that file from ordinary staging.

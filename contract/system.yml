@@ -1,0 +1,17 @@
+id: obligated
+system: Obligated
+responsibility: >-
+  Let a project owner define what a system must do and verify that it keeps
+  the same promises when regenerated in another stack.
+contracts: [contract.yml]
+obligations:
+  regenerate-from-contract:
+    promise: An agent can regenerate the application and its contract enforcement
+      in another stack using only the agreed contracts and the Obligated skill as project inputs.
+    scenarios:
+      change-stack:
+        given: Only contract/ and .agents/skills/obligated/ are present in a fresh project directory.
+        when: An agent regenerates the project in a different stack starting with contract/contract.yml.
+        then: The trial runs the regenerated application and its native checks.
+          The regenerated report shows coverage and the results observed in that run
+          under the original scenario IDs. Without a fresh trial, this scenario is unverified.
