@@ -27,7 +27,9 @@ obligations:
   report-every-obligation:
     promise: Every completed run, including one with failing tests, writes its JSON report
       to .obligated/report.json relative to the project root. It prints a short summary
-      with the covered and total scenario counts, the fulfillment verdict, and the report path.
+      with the evaluated root contract ID, the covered and total scenario counts, the
+      fulfillment verdict, and the report path. If the contract loads but the native
+      suite cannot start, the report records the current attempt as incomplete.
       In Git projects, the project's Git ignore rules exclude the report.
       The report accounts for every declared obligation and scenario by full ID.
       It reports the contract as fulfilled only when every scenario is covered and
@@ -39,12 +41,21 @@ obligations:
         then: The report shows one of two scenarios covered, the passing evidence,
           and the full ID of the uncovered scenario.
       observed-violation:
-        given: A contract has two scenarios, each mapped to one native test.
-        when: Both tests run, one passes, and the other fails an assertion.
-        then: The report shows two of two scenarios covered and marks the contract unfulfilled.
-          It identifies the failed test, its scenario and obligation by full ID,
-          and the assertion failure recorded by the test runner. The printed summary
-          shows 2/2 covered, an unfulfilled verdict, and .obligated/report.json.
+        given: The shop contract has two scenarios, each mapped to a passing native test.
+          One promises that reading a saved cart returns its saved contents.
+        when: The application starts returning an empty cart for a cart saved with one item.
+          The same tests run again with the same mappings.
+        then: The saved-cart test fails and the other test passes. The report identifies
+          the failed test, the full IDs of its scenario and obligation, and the runner's
+          assertion showing the expected item and the observed empty cart. The report
+          and printed summary show 2/2 covered and an unfulfilled verdict. The summary
+          names the evaluated root contract shop and the path .obligated/report.json.
+      suite-cannot-start:
+        given: .obligated/report.json records a previous fulfilled run.
+        when: The root contract loads but the native suite fails to load before any test runs.
+        then: .obligated/report.json replaces the previous verdict with an incomplete
+          result for this attempt, identifying the load failure and the missing execution
+          evidence. The command prints the incomplete verdict and exits nonzero.
       referenced-contract:
         given: A root contract has one mapped scenario and references a child contract
           with one uncovered scenario.

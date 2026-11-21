@@ -10,11 +10,15 @@ obligations:
       in another stack using only the agreed contracts and the Obligated skill as project inputs.
     scenarios:
       change-stack:
-        given: Only contract/ and .agents/skills/obligated/ are present in a fresh project directory.
+        given: Only contract/ and .agents/skills/obligated/ are present in a fresh project
+          directory. The trial retains the original contracts as its baseline.
         when: An agent regenerates the project in a different stack starting with contract/contract.yml.
-        then: The trial runs the regenerated application and its native checks.
-          The regenerated report shows coverage and the results observed in that run
-          under the original scenario IDs. Without a fresh trial, this scenario is unverified.
+          The trial runs the native checks and exercises one agreed scenario through
+          the regenerated application.
+        then: The trial records the original expected outcome and the matching observed
+          outcome under that scenario's original full ID. The regenerated report shows
+          coverage and native test results from this run under the original scenario IDs.
+          Without a fresh trial, this scenario is unverified.
 
   install-in-project:
     promise: A developer can run the Obligated installer from their project root
