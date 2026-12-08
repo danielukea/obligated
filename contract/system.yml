@@ -18,7 +18,8 @@ obligations:
         then: The trial records the original expected outcome and the matching observed
           outcome under that scenario's original full ID. The regenerated report shows
           coverage and native test results from this run under the original scenario IDs.
-          Without a fresh trial, this scenario is unverified.
+          The trial records the original and regenerated stacks. Skipping the fresh
+          trial or copying an existing implementation leaves this scenario unverified.
 
   install-in-project:
     promise: A developer can run the Obligated installer from their project root
@@ -48,7 +49,8 @@ obligations:
   set-up-contract-enforcement:
     promise: Using the installed Obligated skill, an agent can set up enforcement
       in the project's native test stack and give the developer one command
-      to run the checks again from the project root.
+      to run the checks again from the project root. Setup is verified only when
+      an agent performs it using the installed skill and the project's existing files.
     scenarios:
       empty-project:
         given: Obligated is installed, contract/system.yml is empty, and the project

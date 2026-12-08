@@ -14,8 +14,9 @@ obligations:
         then: The full IDs remain shop#checkout and shop#checkout/empty-cart.
 
   cover-scenarios:
-    promise: A scenario is covered when its full ID maps to one or more tests
-      that check its expected outcome. The tests can run in any project-native suite.
+    promise: A scenario is covered when its full ID maps to one or more native tests
+      that exercise the described behavior and check its expected outcome.
+      Each test must fail when the outcome it checks is violated.
       A contract is fully covered when every scenario has such a mapping, regardless of test results.
     scenarios:
       frontend-and-backend-suites:
@@ -33,13 +34,18 @@ obligations:
       In Git projects, the project's Git ignore rules exclude the report.
       The report accounts for every declared obligation and scenario by full ID.
       It reports the contract as fulfilled only when every scenario is covered and
-      all mapped tests have run and passed.
+      the native runner confirms that every mapped test ran and passed during this run.
     scenarios:
       missing-check:
         given: An obligation has two scenarios, and only one maps to tests.
         when: All mapped tests pass.
         then: The report shows one of two scenarios covered, the passing evidence,
           and the full ID of the uncovered scenario.
+      skipped-test:
+        given: A scenario maps to two native tests.
+        when: One test passes and the native runner skips the other.
+        then: The scenario remains covered. The report identifies the skipped test
+          and marks the run incomplete.
       observed-violation:
         given: The shop contract has two scenarios, each mapped to a passing native test.
           One promises that reading a saved cart returns its saved contents.
