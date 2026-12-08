@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Obligated report v1",
+  "type": "object",
+  "required": ["version", "contract", "verdict", "coverage", "scenarios"],
+  "properties": {
+    "version": { "const": 1 },
+    "contract": { "type": "string", "minLength": 1 },
+    "verdict": { "enum": ["fulfilled", "unfulfilled", "incomplete"] },
+    "coverage": {
+      "type": "object",
+      "required": ["covered", "total"],
+      "properties": {
+        "covered": { "type": "integer", "minimum": 0 },
+        "total": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "scenarios": {
+      "type": "object",
+      "description": "Every scenario in scope, keyed by full ID. An empty array means uncovered.",
+      "propertyNames": { "pattern": "^[^#]+#[^/#]+/[^/#]+$" },
+      "additionalProperties": {
+        "type": "array",
+        "items": { "$ref": "#/$defs/test" }
+      }
+    },
+    "error": { "type": "string", "minLength": 1, "description": "Why the run could not complete." }
+  },
+  "if": { "properties": { "verdict": { "const": "fulfilled" } } },
+  "then": {
+    "properties": {
+      "error": false,
+      "scenarios": {
+        "minProperties": 1,
+        "additionalProperties": {
+          "minItems": 1,
+          "items": { "properties": { "status": { "const": "passed" } } }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "test": {
+      "type": "object",
+      "required": ["id", "status"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "status": { "enum": ["passed", "failed", "skipped", "not_run"] },
+        "message": { "type": "string", "minLength": 1 }
+      },
+      "if": { "properties": { "status": { "const": "failed" } } },
+      "then": { "required": ["message"] }
+    }
+  }
+}

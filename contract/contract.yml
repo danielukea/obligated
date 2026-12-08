@@ -27,7 +27,8 @@ obligations:
 
   report-every-obligation:
     promise: Every completed run, including one with failing tests, writes its JSON report
-      to .obligated/report.json relative to the project root. It prints a short summary
+      to .obligated/report.json relative to the project root. Every report must pass
+      validation against contract/report.schema.json. The run prints a short summary
       with the evaluated root contract ID, the covered and total scenario counts, the
       fulfillment verdict, and the report path. If the contract loads but the native
       suite cannot start, the report records the current attempt as incomplete.
@@ -46,6 +47,10 @@ obligations:
         when: One test passes and the native runner skips the other.
         then: The scenario remains covered. The report identifies the skipped test
           and marks the run incomplete.
+      invalid-report:
+        given: A report claims fulfillment but lists a skipped test.
+        when: The report is validated against contract/report.schema.json.
+        then: Validation rejects the report.
       observed-violation:
         given: The shop contract has two scenarios, each mapped to a passing native test.
           One promises that reading a saved cart returns its saved contents.
