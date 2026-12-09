@@ -3,11 +3,13 @@ name: obligated
 description: Help a project owner write or review Obligated YAML obligations and testable scenarios.
 ---
 
-Follow the [project contracts](../../../contract/). Put each promise in the contract that owns the behavior. Keep its key stable when clarifying the wording.
+Follow the [project contracts](../../../contract/). Put each promise in the contract that owns the behavior. Keep keys stable when clarifying wording. Moving a scenario changes its full ID, so check its test mappings.
 
-Describe one outcome in words the owner would use. Give each scenario one verdict. If two promised ways to do something can fail independently, name a scenario for each.
+Write one promise in the owner's words. If one outcome can fail while another still works, give each its own obligation. Give each way to keep the same promise its own scenario.
 
-Use `given` for the starting conditions, `when` for the event, and `then` for the result someone can observe afterward.
+Use `given` for the starting conditions, `when` for the event, and `then` for one observable result. Local and streamed installs can each check the complete set of starter files.
+
+Use scenario `tags` only for evidence the owner requires. A failing test can still cover a scenario. Fulfillment requires full coverage and a complete run where every mapped test passes.
 
 Ask, “What could break while this check still passes?” Choose an observation that would expose that failure. If two outcomes are plausible, ask the owner which one they expect.
 

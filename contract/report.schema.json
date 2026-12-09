@@ -17,12 +17,19 @@
     },
     "scenarios": {
       "type": "object",
-      "description": "Every scenario in scope, keyed by full ID. An empty array means uncovered.",
-      "propertyNames": { "pattern": "^[^#]+#[^/#]+/[^/#]+$" },
+      "description": "Mapped tests by full scenario ID. A scenario is uncovered if its array is empty or it has missing tags.",
+      "propertyNames": { "$ref": "#/$defs/scenarioId" },
       "additionalProperties": {
         "type": "array",
         "items": { "$ref": "#/$defs/test" }
       }
+    },
+    "missing_tags": {
+      "type": "object",
+      "description": "Required tags missing from the mapped tests, keyed by full scenario ID.",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "#/$defs/scenarioId" },
+      "additionalProperties": { "$ref": "#/$defs/tags", "minItems": 1 }
     },
     "error": { "type": "string", "minLength": 1, "description": "Why the run could not complete." }
   },
@@ -30,6 +37,7 @@
   "then": {
     "properties": {
       "error": false,
+      "missing_tags": false,
       "scenarios": {
         "minProperties": 1,
         "additionalProperties": {
@@ -40,11 +48,18 @@
     }
   },
   "$defs": {
+    "scenarioId": { "pattern": "^[^#]+#[^/#]+/[^/#]+$" },
+    "tags": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
     "test": {
       "type": "object",
       "required": ["id", "status"],
       "properties": {
         "id": { "type": "string", "minLength": 1 },
+        "tags": { "$ref": "#/$defs/tags" },
         "status": { "enum": ["passed", "failed", "skipped", "not_run"] },
         "message": { "type": "string", "minLength": 1 }
       },
