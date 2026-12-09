@@ -6,7 +6,8 @@ obligations:
   identify-promises:
     promise: Each YAML contract names its system and identifies each observable
       promise as <contract-id>#<obligation-key> and each scenario as
-      <contract-id>#<obligation-key>/<scenario-key>.
+      <contract-id>#<obligation-key>/<scenario-key>. Each contract lists child
+      contracts under `contracts` using paths relative to its own file.
     scenarios:
       move-contract:
         given: A contract with ID shop defines an empty-cart scenario under checkout.
@@ -16,7 +17,8 @@ obligations:
   cover-scenarios:
     promise: A scenario is covered when its full ID maps to one or more native tests
       that exercise the described behavior and check its expected outcome.
-      Each test must fail when the outcome it checks is violated.
+      Each test must observe the result the system produces and fail when it
+      differs from the expected outcome.
       A contract is fully covered when every scenario has such a mapping, regardless of test results.
     scenarios:
       frontend-and-backend-suites:
@@ -28,12 +30,13 @@ obligations:
   report-every-obligation:
     promise: Every completed run, including one with failing tests, writes its JSON report
       to .obligated/report.json relative to the project root. Every report must pass
-      validation against contract/report.schema.json. The run prints a short summary
+      validation against the supplied contract/report.schema.json. Setup and enforcement
+      preserve the contents of that schema. The run prints a short summary
       with the evaluated root contract ID, the covered and total scenario counts, the
       fulfillment verdict, and the report path. If the contract loads but the native
       suite cannot start, the report records the current attempt as incomplete.
       In Git projects, the project's Git ignore rules exclude the report.
-      The report accounts for every declared obligation and scenario by full ID.
+      The report lists every scenario by full ID, which includes its obligation ID.
       It reports the contract as fulfilled only when every scenario is covered and
       the native runner confirms that every mapped test ran and passed during this run.
     scenarios:
@@ -44,9 +47,9 @@ obligations:
           and the full ID of the uncovered scenario.
       skipped-test:
         given: A scenario maps to two native tests.
-        when: One test passes and the native runner skips the other.
-        then: The scenario remains covered. The report identifies the skipped test
-          and marks the run incomplete.
+        when: The native runner executes the suite and reports one pass and one skip.
+        then: The report from that run identifies the skipped test, counts the
+          scenario as covered, and marks the run incomplete.
       invalid-report:
         given: A report claims fulfillment but lists a skipped test.
         when: The report is validated against contract/report.schema.json.
@@ -68,8 +71,9 @@ obligations:
           result for this attempt, identifying the load failure and the missing execution
           evidence. The command prints the incomplete verdict and exits nonzero.
       referenced-contract:
-        given: A root contract has one mapped scenario and references a child contract
-          with one uncovered scenario.
+        given: >-
+          A root contract has one mapped scenario and declares `contracts: [storage.yml]`.
+          The file storage.yml contains one uncovered scenario.
         when: The owner evaluates the root contract and the mapped test passes.
         then: The report shows one of two scenarios covered, identifies the child's
           uncovered scenario by full ID, and marks the root contract unfulfilled.

@@ -52,6 +52,7 @@ obligations:
       in the project's native test stack and give the developer one command
       to run the checks again from the project root. Setup is verified only when
       an agent performs it using the installed skill and the project's existing files.
+      Setup preserves the contents of contract/contract.yml and contract/report.schema.json.
     scenarios:
       empty-project:
         given: Obligated is installed, contract/system.yml is empty, and the project
