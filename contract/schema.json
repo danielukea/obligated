@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Obligated contract",
+  "description": "One nonempty YAML contract. See SPEC.md for project-wide rules.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "system", "responsibility", "obligations"],
+  "properties": {
+    "id": {
+      "description": "Stable contract ID, optionally namespaced with slashes.",
+      "type": "string",
+      "pattern": "^[^#/\\s]+(/[^#/\\s]+)*$"
+    },
+    "system": { "$ref": "#/$defs/text" },
+    "responsibility": { "$ref": "#/$defs/text" },
+    "contracts": {
+      "description": "Child YAML paths relative to the declaring file.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(?!/|[A-Za-z]:)(?=.*\\S)[^\\\\\\r\\n]+$"
+      }
+    },
+    "obligations": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "$ref": "#/$defs/key" },
+      "additionalProperties": { "$ref": "#/$defs/obligation" }
+    }
+  },
+  "$defs": {
+    "text": { "type": "string", "pattern": "\\S" },
+    "key": { "type": "string", "pattern": "^[^#/\\s]+$" },
+    "obligation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["promise", "scenarios"],
+      "properties": {
+        "promise": { "$ref": "#/$defs/text" },
+        "scenarios": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "$ref": "#/$defs/key" },
+          "additionalProperties": { "$ref": "#/$defs/scenario" }
+        }
+      }
+    },
+    "scenario": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["given", "when", "then"],
+      "properties": {
+        "given": { "$ref": "#/$defs/text" },
+        "when": { "$ref": "#/$defs/text" },
+        "then": { "$ref": "#/$defs/text" }
+      }
+    }
+  }
+}

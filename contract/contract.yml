@@ -3,6 +3,28 @@ system: Contract enforcement
 responsibility: Give the owner confidence that the contract has been fulfilled
   by showing which scenarios the tests cover and what those tests observed.
 obligations:
+  validate-contracts:
+    promise: Validate each populated contract against contract/schema.json and
+      follow the project rules in contract/SPEC.md before measuring coverage.
+      Identify invalid input and stop without claiming fulfillment.
+    scenarios:
+      unknown-field:
+        given: A parent lists a child under references instead of contracts.
+        when: The checker loads the parent.
+        then: It rejects the unknown field and identifies the parent file and references.
+      missing-outcome:
+        given: A scenario has given and when but no then.
+        when: The checker loads the contract.
+        then: It identifies the file and missing then field and rejects the contract.
+      ambiguous-identity:
+        given: Two different files declare the same contract ID.
+        when: The checker loads both contracts.
+        then: It rejects the duplicate ID even if the obligation keys differ.
+      invalid-child:
+        given: A contract lists a child that cannot be loaded or creates a cycle.
+        when: The checker follows the contracts list.
+        then: It identifies the invalid reference and stops.
+
   identify-promises:
     promise: Each YAML contract names its system and identifies each observable
       promise as <contract-id>#<obligation-key> and each scenario as
@@ -46,8 +68,8 @@ obligations:
           and the assertion failure recorded by the test runner. The printed summary
           shows 2/2 covered, an unfulfilled verdict, and .obligated/report.json.
       referenced-contract:
-        given: A root contract has one mapped scenario and references a child contract
-          with one uncovered scenario.
+        given: A root contract has one mapped scenario and lists a child file
+          under contracts with one uncovered scenario.
         when: The owner evaluates the root contract and the mapped test passes.
         then: The report shows one of two scenarios covered, identifies the child's
           uncovered scenario by full ID, and marks the root contract unfulfilled.

@@ -1,14 +1,45 @@
 # Obligated
 
-Obligated is a runnable contract enforcement framework inspired by the impatient programming's contract. This project defines a declarative system framework for defining a project. Obligated is built for maximum portability, the first step of the bootstrap is building the contract system per the /contract/contract.yml spec. This teaches agents how to enforce a contract, and make it runnable using native testing tools to build a contract enforcement and coverage system.
+Obligated helps a project owner define what a system promises and use the
+project's native tests to show which scenarios those tests cover and what
+they observed.
 
+## 1. Package for other projects
 
-## Regeneration
+The contents of [package/](package/) mirror the paths in a consuming project.
 
-In the age of AI Native applications, what keeps us from simply regenerating entire applications to the correct stack? Simply not knowing if we meet feature parity with our initial system. Obligated's contract system allows you to regenerate your system into any other language, by simply having the agents build to spec, starting with the contract.yml. It teaches agents to write good contract obligations, and work with the developer to define a system. We believe that the future of development doesn't include looking at the code, but rather looking at the spec with an agent.
+| Installed path | Purpose |
+| --- | --- |
+| [contract/contract.yml](package/contract/contract.yml) | Defines how the project's tests establish coverage and report fulfillment. |
+| [contract/SPEC.md](package/contract/SPEC.md) | Describes the YAML format, stable IDs and how child contracts compose. |
+| [contract/schema.json](package/contract/schema.json) | Validates one populated YAML document using JSON Schema Draft 2020-12. |
+| [contract/system.yml](package/contract/system.yml) | Starts empty. The project owner adds the system's promises here. |
+| [.agents/skills/obligated/SKILL.md](package/.agents/skills/obligated/SKILL.md) | Guides an agent through writing promises and setting up native checks. |
+
+Build a standalone installer with `ruby script/installer.rb > install.sh`.
+From the destination project root, run `sh /path/to/install.sh` or pipe
+the script to `sh`. It creates missing files and leaves existing files alone.
+Ask your agent to use the Obligated skill to set up enforcement.
+
+For regeneration in a different stack, retain the project's agreed contracts
+and installed skill. Start with the enforcement contract and compare the
+regenerated checks under the original scenario IDs.
+
+## 2. Developing Obligated
+
+Our [development contract](contract/system.yml) defines what Obligated itself
+must deliver when a developer installs the package, sets up checks or
+regenerates a project. We use the same installed skill and enforcement
+contract as any other project. Only our development contract belongs to us.
+
+Use Ruby, Minitest, Git and the `json_schemer` gem (`gem install json_schemer`).
+Run `ruby test/check.rb --validate` to check the YAML definitions and their
+references without running tests. Run `ruby test/check.rb` for the native suite.
+The command checks both contracts, prints a summary and writes
+`.obligated/report.json`. A local run skips the three checks that require
+fresh agents and exits with status 1. For a full run, follow the
+[agent trial guide](contract/README.md#running-fresh-agent-trials).
 
 ## Examples
 
-Example bootstrapped applications.
-
-./examples/README.md
+The [example systems roadmap](examples/README.md) proposes systems for testing how well Obligated contracts capture behavior and preserve it across stacks.

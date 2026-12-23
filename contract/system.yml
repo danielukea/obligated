@@ -3,7 +3,6 @@ system: Obligated
 responsibility: >-
   Let a project owner define what a system must do and verify that it keeps
   the same promises when regenerated in another stack.
-contracts: [contract.yml]
 obligations:
   regenerate-from-contract:
     promise: An agent can regenerate the application and its contract enforcement
@@ -18,19 +17,21 @@ obligations:
 
   install-in-project:
     promise: A developer can run the Obligated installer from their project root
-      to add the enforcement contract at contract/contract.yml, an empty contract/system.yml,
-      and the skill at .agents/skills/obligated/SKILL.md. The installer preserves existing
+      to add the enforcement contract at contract/contract.yml, contract/SPEC.md,
+      contract/schema.json, an empty contract/system.yml and the skill at
+      .agents/skills/obligated/SKILL.md. The installer preserves existing
       project files and tells the developer how to invoke agent setup.
     scenarios:
       fresh-install:
         given: The current project has no Obligated files.
         when: The developer runs the local installer from the project root.
-        then: The project contains the shipped enforcement contract and skill at their
-          declared paths and an empty contract/system.yml.
+        then: The project contains the shipped enforcement contract, specification, schema and skill at their
+          declared paths and an empty contract/system.yml. The project inherits
+          none of Obligated's own development obligations.
       streamed-install:
         given: The current project has no Obligated files.
         when: The developer pipes the standalone installer to sh from the project root.
-        then: The project contains the shipped enforcement contract and skill at their
+        then: The project contains the shipped enforcement contract, specification, schema and skill at their
           declared paths and an empty contract/system.yml.
       repeat-install:
         given: All starter files are present and the owner has edited contract/system.yml.
