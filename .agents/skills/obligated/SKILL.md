@@ -1,66 +1,105 @@
 ---
 name: obligated
-description: Help a project owner write or review Obligated YAML obligations and testable scenarios.
+description: Use to author or review Obligated YAML, set up native enforcement, review reports, or verify regeneration.
 ---
 
-Follow the [project contracts](../../../contract/). Put each promise in the contract that owns the behavior. Keep keys stable when clarifying wording. Moving a scenario changes its full ID, so check its test mappings.
+# Work with Obligated
 
-Compose with `contracts`. Include shared children once. Reject cycles and duplicate contract IDs. Ask what could still break if every child passed. Give that interaction a scenario in the nearest common parent.
+Read the [project contracts](../../../contract/).
+Use only the sections relevant to the request.
+For a review-only request, report findings without changing project files.
 
-Define repeated strings once under `values` in the same file. Use `{{report_output}}` in promise or scenario text. Keep IDs, tags and file references literal.
+## Write obligations
 
-An obligation can list `specs: [../db/structure.sql]`. Resolve both kinds of paths from the declaring YAML, inside the project. Name the relevant rule in the scenario and test the system against it. A file alone earns no coverage.
+Express one observable rule in the owner's words.
+If the agreed requirements leave the expected outcome ambiguous, ask the owner which outcome to require.
 
-For regeneration, save `contract/` and all referenced files outside the trial. Supply them read-only at their original project paths alongside the skill. Compare them after generation and again after checks. Reject additions, removals or changes and report conflicts to the owner.
+Choose the smallest change that captures the agreed behavior.
 
-Write one promise in the owner's words. If one outcome can fail while another still works, give each its own obligation. Give each way to keep the same promise its own scenario.
+- If two promised outcomes can fail independently, give each its own obligation.
+- For another case of the same rule, add a scenario.
+- If the implementation violates an agreed promise, report the defect.
+- If a mapped test passes despite a confirmed violation of its scenario, flag the gap in its evidence.
 
-Use `given` for the starting conditions, `when` for the event, and `then` for one observable result. Make the expected result clear without reading the implementation. Local and streamed installs can each check the complete set of starter files.
+Put each obligation in the contract that owns the behavior.
+If an interaction can fail while every child passes, specify the interaction in the nearest common parent.
+Reference children through `contracts`.
+Resolve child and spec paths relative to the declaring file.
+Reject paths that leave the project, including through symlinks.
+Define repeated text under local `values`.
+Use `{{name}}` in promise or scenario text to reference a local value.
+Keep IDs, tags, and paths literal.
 
-- Name who acts and which interface they use. Require evidence from that interface when it matters.
-- For a limit, check the closest allowed and rejected cases.
-- Ask what must stay true across retries, interruptions and concurrent actions.
+Preserve keys when clarifying wording.
+Before moving or splitting a scenario, identify affected mappings.
+If a full scenario ID changes, list the replacement IDs beside the original ID.
 
-Map a test only if it exercises the scenario's behavior. If one test covers several scenarios, check each expected outcome.
+## Write scenarios
 
-If a scenario requires an agent, regeneration or an external action, leave it unverified until that action occurs.
+Name the actor and the interface they use.
+Put starting conditions in `given`.
+Describe the action or sequence in `when`.
+State one observable result in `then`.
+For a referenced spec, name the rule the scenario uses.
+Require `tags` only for evidence the owner requests.
 
-Use scenario `tags` only for evidence the owner requires. A failing test can still cover a scenario. Fulfillment requires full coverage and a complete run where every mapped test passes.
+Choose an input that exposes a plausible mistake.
+For order-sensitive results, use distinct values that reveal a swap.
+For limits, cover the closest allowed and rejected cases.
+For lifetime guarantees, check whether reuse or exhaustion could break the promise.
+For retries, interruptions, or concurrent actions, specify what must remain true.
 
-Ask, “What could break while this check still passes?” Choose an observation that would expose that failure. If two outcomes are plausible, ask the owner which one they expect.
+## Set up enforcement
 
-## Example from a notes app
+Preserve the installed contracts, schema, and skill.
+Use the developer's selected stack or, by default, the project's existing test stack.
+If neither exists, ask the developer which stack to use.
+Implement `contract/contract.yml` before building product checks.
+Provide one command that runs every required native suite from the project root.
+Have the command invalidate the previous report before building or loading the checker.
+Check each required suite for failures before filtering results by scenario mappings.
 
-**Bad.** A single scenario covers two changes that can fail independently.
+## Write native checks
 
-```yaml
-obligations:
-  persist-note-changes:
-    promise: The app persists title updates and deletions across sessions.
-    scenarios:
-      reopen-after-editing:
-        given: The note list contains Milk and Bread.
-        when: I rename Milk to Oats, delete Bread, and restart the app.
-        then: The list shows the updated title Oats and no longer includes Bread.
-```
+Exercise the named interface.
+If the example hides a plausible error, repeat the check with a valid input that reveals it.
+For spec checks, load the file from the current `specs` path.
+Compare the observed result with the rule named in the scenario.
+Map a test only to scenarios whose outcomes it checks.
+Claim a tag only when the test verifies the corresponding behavior.
 
-**Good.** Check each change on its own.
+## Review a run
 
-```yaml
-obligations:
-  rename-note:
-    promise: A note keeps its new title when I open the app again.
-    scenarios:
-      reopen-after-rename:
-        given: I have a note called Milk.
-        when: I rename it to Oats, close the app, and open it again.
-        then: The note list shows that note as Oats.
+Check whether this invocation produced the report.
+If you cannot establish freshness, state that you cannot confirm the verdict.
+For a current report, perform these checks.
 
-  delete-note:
-    promise: A deleted note stays off the list when I open the app again.
-    scenarios:
-      reopen-after-delete:
-        given: I have a note called Bread.
-        when: I delete it, close the app, and open it again.
-        then: Bread is gone from the note list.
-```
+1. Validate the report against the original `contract/report.schema.json`.
+2. Compare reported test IDs and statuses with all required suites, including unmapped failures.
+3. Recompute coverage and missing tags from the original YAML and reported evidence.
+4. Apply the verdict rules in `contract/contract.yml`.
+5. Report discrepancies between the native results, the report, and the command exit status.
+
+Leave any required external action unverified until it occurs.
+
+## Run a regeneration trial
+
+Save `contract/`, `.agents/skills/obligated/`, and all referenced files outside the trial.
+Supply only those project inputs at their original paths in a fresh directory.
+If the workspace supports read-only files, protect the supplied copies from edits.
+
+After generation, compare the complete input tree with the saved copy byte for byte.
+Repeat the comparison after the checks.
+If either comparison reveals changes, report them to the owner.
+Leave trials with changed inputs or copied implementations unverified.
+
+Record both stacks.
+If you built the implementation, report your checks as builder results.
+
+## Review regeneration independently
+
+Review the run against the saved inputs.
+Replay the agreed workflow through the named interface.
+Record expected and observed results under each original scenario ID.
+If an example hides a plausible mistake, repeat the workflow with a valid input that exposes the mistake.
+Report any skipped workflow as unverified.

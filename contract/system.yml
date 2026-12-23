@@ -10,8 +10,6 @@ obligations:
       contract/, .agents/skills/obligated/ and referenced contracts and specs.
       A skipped trial or a copied implementation leaves regeneration unverified.
     scenarios:
-      # During independent verification, consider mutation testing. Break a
-      # tagged behavior and confirm the test claiming that tag fails.
       change-stack:
         given: A fresh project contains only those inputs at their original project paths.
           An independent reviewer keeps the original contracts and records both stacks.
@@ -22,12 +20,17 @@ obligations:
           the scenario's original full ID.
 
   preserve-regeneration-contracts:
-    promise: Regeneration and the generated checks leave all contracts and specs unchanged.
+    promise: The supplied contracts, referenced files and Obligated skill
+      remain byte-for-byte identical at their original paths.
     scenarios:
       unchanged-contracts:
-        given: The reviewer saved contract/ and all files it references outside the trial.
-        when: The reviewer compares these inputs after regeneration and again after the checks.
-        then: Both comparisons show the same files at the same paths, identical byte for byte.
+        given: The reviewer saved the original inputs outside the trial.
+        when: The reviewer compares the supplied inputs immediately after regeneration.
+        then: The complete set of paths and file contents matches the saved copy.
+      unchanged-after-checks:
+        given: The reviewer saved the original inputs outside the trial.
+        when: The reviewer compares the supplied inputs after the generated checks finish.
+        then: The complete set of paths and file contents matches the saved copy.
 
   regenerate-enforcement:
     promise: In the same fresh trial, an agent can rebuild the contract checks
@@ -37,12 +40,19 @@ obligations:
         given: An agent rebuilt the checks from the same inputs in a fresh project.
           The reviewer kept the originals.
         when: The reviewer runs the new stack's native checks.
-        then: The report shows this run's coverage and native results under the
-          original scenario IDs.
+        then: The results under the original scenario IDs match this run's native results.
       original-schema:
         given: The reviewer kept the original contract/report.schema.json before regeneration.
         when: The reviewer validates the regenerated report against that copy.
         then: The report passes validation.
+
+  reproduce-coverage:
+    promise: The reviewer can reproduce the coverage reported after regeneration.
+    scenarios:
+      rebuilt-checks:
+        given: The reviewer saved the original contracts outside the trial.
+        when: The reviewer recomputes coverage from those contracts and the reported evidence.
+        then: The covered and total counts match the report's coverage fraction.
 
   install-in-project:
     promise: From the project root, the installer adds the shipped contract/contract.yml,
@@ -52,13 +62,11 @@ obligations:
       fresh-install:
         given: The project has no Obligated files.
         when: The developer runs the local installer from the project root.
-        then: The enforcement contract, report schema and skill match the shipped
-          copies at their declared paths. contract/system.yml exists and is empty.
+        then: The installed files match the complete starter set defined in the promise.
       streamed-install:
         given: The project has no Obligated files.
         when: The developer pipes the standalone installer to sh from the project root.
-        then: The enforcement contract, report schema and skill match the shipped
-          copies at their declared paths. contract/system.yml exists and is empty.
+        then: The installed files match the complete starter set defined in the promise.
       restore-missing-file:
         given: An installed project is missing .agents/skills/obligated/SKILL.md.
         when: The developer runs the installer again.

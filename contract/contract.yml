@@ -157,6 +157,10 @@ obligations:
         when: The native runner reports that the reopened cart was empty.
         then: The failed test under shop#checkout/reopen-cart shows the runner's
           assertion with the expected apple and the observed empty cart.
+      suite-cannot-start:
+        given: A required suite contains two mapped tests.
+        when: The suite cannot start.
+        then: Each of its mapped tests has status not_run.
       partial-results:
         given: A backend test has failed and a required frontend suite has yet to run.
         when: The frontend suite cannot start.
@@ -176,16 +180,20 @@ obligations:
         then: The report omits `missing_tags`.
 
   determine-fulfillment:
-    promise: A run is incomplete if a referenced file is missing, a required suite
-      cannot start or a mapped test is skipped or has no result from this run.
-      Otherwise, any uncovered scenario or failed mapped test makes the run
-      unfulfilled. The contract is fulfilled only when every scenario is covered
-      and the native runners confirm every mapped test passed.
+    promise: A run is incomplete if a referenced file is missing, a required
+      suite cannot start, or a mapped test is skipped or has no current result.
+      A failing unmapped test in a required suite also makes the run incomplete.
+      Otherwise, an uncovered scenario or a failed mapped test makes the run
+      unfulfilled. In all other cases the verdict is fulfilled.
     scenarios:
       all-passed:
-        given: Every scenario is covered.
-        when: All mapped tests run and pass.
+        given: Every scenario is covered and all referenced files are present.
+        when: Every required suite succeeds and all mapped tests run and pass.
         then: The verdict is fulfilled.
+      unmapped-failure:
+        given: Every scenario is covered and all mapped tests pass.
+        when: An unmapped test fails in a required suite.
+        then: The verdict is incomplete.
       uncovered-child:
         given: The root scenario is covered but a child contract's scenario has no test.
         when: All mapped tests pass.
@@ -209,7 +217,28 @@ obligations:
       missing-spec:
         given: An obligation lists ../db/structure.sql and that file is missing.
         when: The developer runs the checks.
-        then: The report is incomplete and identifies the missing file.
+        then: The verdict is incomplete.
+      suite-cannot-start:
+        given: The root contract loads.
+        when: A required suite cannot start.
+        then: The verdict is incomplete.
+
+  explain-run-error:
+    promise: The report's error identifies the missing file, suite startup
+      error or unmapped test failure that prevented a complete run.
+    scenarios:
+      missing-spec:
+        given: An obligation lists ../db/structure.sql and that file is missing.
+        when: The developer runs the checks.
+        then: The error identifies ../db/structure.sql.
+      suite-cannot-start:
+        given: A required suite cannot load its configuration.
+        when: The developer runs the checks.
+        then: The error identifies the suite's configuration load failure.
+      unmapped-failure:
+        given: The required storage suite has an unmapped test named save.
+        when: That test fails.
+        then: The error identifies the save test in the storage suite.
 
   validate-report:
     specs: [report.schema.json]
@@ -229,8 +258,9 @@ obligations:
         then: The schema still matches the owner's copy byte for byte.
 
   write-report:
-    promise: Each completed run, including one with failures, writes a fresh
-      JSON report to {{report_output}} relative to the project root.
+    promise: When the command exits, {{report_output}} relative to the project
+      root contains only this run's JSON report. If the checker cannot start,
+      the path may instead be absent.
     scenarios:
       failed-run:
         given: The project has no report yet.
@@ -239,8 +269,11 @@ obligations:
       suite-cannot-start:
         given: The file at {{report_output}} records a previous fulfilled run.
         when: The root contract loads but the required suite fails to load before any test runs.
-        then: The file at {{report_output}} replaces the old result with an incomplete
-          report identifying the load error and the tests that could not run.
+        then: The file at {{report_output}} contains this run's report.
+      checker-cannot-start:
+        given: The file at {{report_output}} records a previous fulfilled run.
+        when: The developer runs the command but the checker itself cannot start.
+        then: "{{report_output}} is absent or contains an incomplete report for this attempt."
 
   summarize-run:
     promise: The command prints a short summary with the root contract ID,
@@ -256,12 +289,21 @@ obligations:
         then: The printed summary shows incomplete.
 
   signal-start-failure:
-    promise: The command exits with a nonzero status if a required suite cannot start.
+    promise: The command exits nonzero on a checker startup failure, a required
+      suite startup failure or an unmapped failure in a required suite.
     scenarios:
       load-error:
         given: The root contract loads.
         when: A required suite fails to load.
         then: The command exits with a nonzero status.
+      checker-cannot-start:
+        given: The project has a check command.
+        when: The developer runs it but the checker itself cannot start.
+        then: The command exits nonzero.
+      unmapped-failure:
+        given: All mapped tests pass.
+        when: An unmapped test fails in a required suite.
+        then: The command exits nonzero.
 
   ignore-report:
     promise: The project's Git ignore rules keep the generated report out of ordinary staging.
