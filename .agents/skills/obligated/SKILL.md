@@ -5,9 +5,21 @@ description: Help a project owner write or review Obligated YAML obligations and
 
 Follow the [project contracts](../../../contract/). Put each promise in the contract that owns the behavior. Keep keys stable when clarifying wording. Moving a scenario changes its full ID, so check its test mappings.
 
+Compose with `contracts`. Include shared children once. Reject cycles and duplicate contract IDs. Ask what could still break if every child passed. Give that interaction a scenario in the nearest common parent.
+
+Define repeated strings once under `values` in the same file. Use `{{report_output}}` in promise or scenario text. Keep IDs, tags and file references literal.
+
+An obligation can list `specs: [../db/structure.sql]`. Resolve both kinds of paths from the declaring YAML, inside the project. Name the relevant rule in the scenario and test the system against it. A file alone earns no coverage.
+
+For regeneration, save `contract/` and all referenced files outside the trial. Supply them read-only at their original project paths alongside the skill. Compare them after generation and again after checks. Reject additions, removals or changes and report conflicts to the owner.
+
 Write one promise in the owner's words. If one outcome can fail while another still works, give each its own obligation. Give each way to keep the same promise its own scenario.
 
-Use `given` for the starting conditions, `when` for the event, and `then` for one observable result. Local and streamed installs can each check the complete set of starter files.
+Use `given` for the starting conditions, `when` for the event, and `then` for one observable result. Make the expected result clear without reading the implementation. Local and streamed installs can each check the complete set of starter files.
+
+Map a test only if it exercises the scenario's behavior. If one test covers several scenarios, check each expected outcome.
+
+If a scenario requires an agent, regeneration or an external action, leave it unverified until that action occurs.
 
 Use scenario `tags` only for evidence the owner requires. A failing test can still cover a scenario. Fulfillment requires full coverage and a complete run where every mapped test passes.
 

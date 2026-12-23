@@ -2,6 +2,8 @@ id: obligated/enforcement
 system: Contract enforcement
 responsibility: Give the owner confidence that the contract has been fulfilled
   by showing which scenarios the tests cover and what those tests observed.
+values:
+  report_output: .obligated/report.json
 obligations:
   identify-promises:
     promise: Each YAML contract names its system. Its IDs stay the same wherever
@@ -14,8 +16,8 @@ obligations:
         then: The full IDs remain shop#checkout and shop#checkout/empty-cart.
 
   include-child-contracts:
-    promise: A run includes the contracts listed under `contracts` in each YAML
-      file. Paths are relative to the file that lists them.
+    promise: A run includes the root and every contract reached through `contracts`
+      once. Each contract keeps its own scenarios and evidence requirements.
     scenarios:
       referenced-contract:
         given: >-
@@ -23,10 +25,60 @@ obligations:
           contract/storage.yml has one scenario, storage#cart/reopen.
         when: The developer checks the root contract from the project root.
         then: The report lists both scenarios, including storage#cart/reopen.
+      shared-child:
+        given: Orders and returns both include the same stock contract.
+        when: The developer checks the root contract.
+        then: Each stock scenario counts once toward root coverage.
+
+  reuse-values:
+    promise: A name in double braces in promise, given, when or then text uses
+      the literal string from this file's `values`. Expand once. Reject unknown names.
+    scenarios:
+      local-value:
+        given: A parent and child each define a different value for the same name.
+        when: Both use that name in a scenario.
+        then: Each scenario uses the value from its own file.
+
+  resolve-references:
+    promise: Contract and spec paths must be relative to the YAML file that
+      lists them and stay inside the project, including through symlinks.
+    scenarios:
+      relative-spec:
+        given: An obligation in contract/storage.yml lists ../db/structure.sql.
+        when: The contract loads.
+        then: The obligation uses the project's db/structure.sql.
+      outside-project:
+        given: A spec path points through a symlink to a file outside the project.
+        when: The contract loads.
+        then: Enforcement rejects the path.
+
+  reject-ambiguous-contracts:
+    promise: Reject cycles and distinct contract files that claim the same ID.
+    scenarios:
+      cycle:
+        given: Orders includes stock and stock includes orders.
+        when: The root contract loads.
+        then: Enforcement rejects the cycle.
+      duplicate-id:
+        given: Two different child files declare the ID stock.
+        when: The root contract loads.
+        then: Enforcement rejects the duplicate ID.
+
+  check-specs:
+    promise: An obligation may list files under `specs`. Its scenarios name the
+      requirements they use. A mapped test must compare the system's behavior
+      with those requirements. Listing a spec adds no scenarios or coverage.
+    scenarios:
+      wrong-output:
+        given: A scenario requires a response matching a listed schema.
+        when: The application omits a required field.
+        then: The mapped test fails on the missing field.
 
   check-promised-behavior:
-    promise: Each mapped test observes the system's result and fails if a
-      behavior it claims to check is broken. This applies to every tag it provides.
+    promise: Each mapped test exercises the behavior it claims to check,
+      observes the system's result and fails if that behavior breaks. This
+      applies to every tag it provides. Supplying the expected result as test
+      input does not prove that the system produced it.
     scenarios:
       lost-cart-item:
         given: A passing test saves a cart with one apple and checks the reopened cart.
@@ -80,11 +132,17 @@ obligations:
   report-every-obligation:
     promise: The report lists every scenario by full ID with this run's native
       results. Each test has an ID distinct across suites and lists any tags it provides.
+      The original YAML and the reported evidence must reproduce the coverage totals.
     scenarios:
       missing-check:
         given: An obligation has two scenarios and only one maps to a test.
         when: The mapped test passes.
         then: The report lists the uncovered scenario by full ID with an empty test list.
+      missing-reported-evidence:
+        given: A scenario requires [ui, storage]. Both mapped tests pass.
+          The report counts the scenario as covered but omits both tests' tags.
+        when: Enforcement checks the report against the original contract.
+        then: Enforcement rejects the report because the evidence does not support the coverage count.
       skipped-test:
         given: A scenario maps to tests named save and reopen.
         when: The native runner passes save and skips reopen.
@@ -113,10 +171,11 @@ obligations:
         then: The report omits `missing_tags`.
 
   determine-fulfillment:
-    promise: A run is incomplete if a required suite cannot start or a mapped test
-      is skipped or has no result from this run. Otherwise, any uncovered scenario
-      or failed mapped test makes the run unfulfilled. The contract is fulfilled only
-      when every scenario is covered and the native runners confirm every mapped test passed.
+    promise: A run is incomplete if a referenced file is missing, a required suite
+      cannot start or a mapped test is skipped or has no result from this run.
+      Otherwise, any uncovered scenario or failed mapped test makes the run
+      unfulfilled. The contract is fulfilled only when every scenario is covered
+      and the native runners confirm every mapped test passed.
     scenarios:
       all-passed:
         given: Every scenario is covered.
@@ -142,9 +201,14 @@ obligations:
         given: A mapped test has failed in one suite.
         when: Another required suite cannot start.
         then: The verdict is incomplete.
+      missing-spec:
+        given: An obligation lists ../db/structure.sql and that file is missing.
+        when: The developer runs the checks.
+        then: The report is incomplete and identifies the missing file.
 
   validate-report:
-    promise: Every report must pass validation against the original contract/report.schema.json.
+    specs: [report.schema.json]
+    promise: Every report must pass validation against the original report schema.
     scenarios:
       invalid-report:
         given: A report claims fulfillment but lists a skipped test.
@@ -157,20 +221,20 @@ obligations:
       supplied-schema:
         given: The owner has kept a copy of the supplied schema.
         when: The developer runs the checks.
-        then: contract/report.schema.json still matches the owner's copy byte for byte.
+        then: The schema still matches the owner's copy byte for byte.
 
   write-report:
     promise: Each completed run, including one with failures, writes a fresh
-      JSON report to .obligated/report.json relative to the project root.
+      JSON report to {{report_output}} relative to the project root.
     scenarios:
       failed-run:
         given: The project has no report yet.
         when: A mapped test fails and the run completes.
-        then: .obligated/report.json contains this run's failure.
+        then: The file at {{report_output}} contains this run's failure.
       suite-cannot-start:
-        given: .obligated/report.json records a previous fulfilled run.
+        given: The file at {{report_output}} records a previous fulfilled run.
         when: The root contract loads but the required suite fails to load before any test runs.
-        then: .obligated/report.json replaces the old result with an incomplete
+        then: The file at {{report_output}} replaces the old result with an incomplete
           report identifying the load error and the tests that could not run.
 
   summarize-run:
@@ -180,7 +244,7 @@ obligations:
       failed-summary:
         given: Both scenarios in shop are covered.
         when: One mapped test fails and the other passes.
-        then: The summary shows shop, 2/2 covered, unfulfilled and .obligated/report.json.
+        then: The summary shows shop, 2/2 covered, unfulfilled and {{report_output}}.
       incomplete-summary:
         given: The root contract loads.
         when: A required suite cannot start.
@@ -198,6 +262,6 @@ obligations:
     promise: The project's Git ignore rules keep the generated report out of ordinary staging.
     scenarios:
       git-ignored-report:
-        given: A Git project has a generated .obligated/report.json.
+        given: A Git project has a generated report at {{report_output}}.
         when: The developer stages all changes with `git add .`.
-        then: Git leaves .obligated/report.json unstaged because the project ignores it.
+        then: Git leaves {{report_output}} unstaged because the project ignores it.

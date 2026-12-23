@@ -7,26 +7,34 @@ contracts: [contract.yml]
 obligations:
   regenerate-from-contract:
     promise: An agent can rebuild the application in a different stack using only
-      contract/ and .agents/skills/obligated/ as project inputs. A skipped trial
-      or a copied implementation leaves regeneration unverified.
+      contract/, .agents/skills/obligated/ and referenced contracts and specs.
+      A skipped trial or a copied implementation leaves regeneration unverified.
     scenarios:
       # During independent verification, consider mutation testing. Break a
       # tagged behavior and confirm the test claiming that tag fails.
       change-stack:
-        given: A fresh project contains only contract/ and .agents/skills/obligated/.
+        given: A fresh project contains only those inputs at their original project paths.
           The reviewer keeps the original contracts and records both stacks.
         when: An agent rebuilds the project in another stack starting with contract/contract.yml
           and the reviewer tries an agreed scenario in the new application.
         then: The trial records matching expected and observed results under
           the scenario's original full ID.
 
+  preserve-regeneration-contracts:
+    promise: Regeneration and the generated checks leave all contracts and specs unchanged.
+    scenarios:
+      unchanged-contracts:
+        given: The reviewer saved contract/ and all files it references outside the trial.
+        when: The reviewer compares these inputs after regeneration and again after the checks.
+        then: Both comparisons show the same files at the same paths, identical byte for byte.
+
   regenerate-enforcement:
     promise: In the same fresh trial, an agent can rebuild the contract checks
       from scratch in the new stack.
     scenarios:
       rebuilt-checks:
-        given: An agent rebuilt the checks in a fresh project using only contract/
-          and .agents/skills/obligated/. The reviewer kept the original contracts.
+        given: An agent rebuilt the checks from the same inputs in a fresh project.
+          The reviewer kept the originals.
         when: The reviewer runs the new stack's native checks.
         then: The report shows this run's coverage and native results under the
           original scenario IDs.
@@ -43,11 +51,13 @@ obligations:
       fresh-install:
         given: The project has no Obligated files.
         when: The developer runs the local installer from the project root.
-        then: All four starter files match their promised paths and contents.
+        then: The enforcement contract, report schema and skill match the shipped
+          copies at their declared paths. contract/system.yml exists and is empty.
       streamed-install:
         given: The project has no Obligated files.
         when: The developer pipes the standalone installer to sh from the project root.
-        then: All four starter files match their promised paths and contents.
+        then: The enforcement contract, report schema and skill match the shipped
+          copies at their declared paths. contract/system.yml exists and is empty.
       restore-missing-file:
         given: An installed project is missing .agents/skills/obligated/SKILL.md.
         when: The developer runs the installer again.
