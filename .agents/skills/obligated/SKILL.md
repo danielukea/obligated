@@ -5,7 +5,9 @@ description: Use to author or review Obligated YAML, set up native enforcement, 
 
 # Work with Obligated
 
-Read the [project contracts](../../../contract/).
+Read [the enforcement contract](../../../contract/contract.yml) first.
+Check [the product contract](../../../contract/system.yml) for agreed promises.
+Use the [YAML specification](../../../contract/SPEC.md) and [contract schema](../../../contract/schema.json) when writing or loading contracts.
 Use only the sections relevant to the request.
 For a review-only request, report findings without changing project files.
 
@@ -25,7 +27,8 @@ Put each obligation in the contract that owns the behavior.
 If an interaction can fail while every child passes, specify the interaction in the nearest common parent.
 Reference children through `contracts`.
 Resolve child and spec paths relative to the declaring file.
-Reject paths that leave the project, including through symlinks.
+Keep child contracts under `contract/` after resolving symlinks.
+Keep referenced specs inside the project after resolving symlinks.
 Define repeated text under local `values`.
 Use `{{name}}` in promise or scenario text to reference a local value.
 Keep IDs, tags, and paths literal.
@@ -51,13 +54,18 @@ For retries, interruptions, or concurrent actions, specify what must remain true
 
 ## Set up enforcement
 
-Preserve the installed contracts, schema, and skill.
+Preserve all installed starter files.
+Leave an empty product contract empty until the owner defines a promise.
 Use the developer's selected stack or, by default, the project's existing test stack.
 If neither exists, ask the developer which stack to use.
 Implement `contract/contract.yml` before building product checks.
+Validate both roots and every reachable child before measuring coverage.
+Reject unknown fields.
 Provide one command that runs every required native suite from the project root.
 Have the command invalidate the previous report before building or loading the checker.
 Check each required suite for failures before filtering results by scenario mappings.
+Run the command.
+Show the developer the report and the command to repeat the run.
 
 ## Write native checks
 

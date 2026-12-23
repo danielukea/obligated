@@ -56,8 +56,9 @@ obligations:
 
   install-in-project:
     promise: From the project root, the installer adds the shipped contract/contract.yml,
-      contract/report.schema.json and .agents/skills/obligated/SKILL.md plus an empty
-      contract/system.yml wherever these files are missing.
+      contract/SPEC.md, contract/schema.json, contract/report.schema.json and
+      .agents/skills/obligated/SKILL.md plus an empty contract/system.yml
+      wherever these files are missing.
     scenarios:
       fresh-install:
         given: The project has no Obligated files.
@@ -116,10 +117,9 @@ obligations:
         then: The new report shows the native assertion failure under the original scenario ID.
 
   preserve-setup-inputs:
-    promise: Setup leaves the installed enforcement contract, report schema and
-      empty system contract unchanged.
+    promise: Setup preserves the contents of every installed starter file.
     scenarios:
       unchanged-starter-files:
         given: The developer has installed Obligated and contract/system.yml is empty.
         when: An agent sets up enforcement using the installed skill.
-        then: The three files in contract/ still match the installed copies byte for byte.
+        then: Each starter file matches its contents before setup byte for byte.

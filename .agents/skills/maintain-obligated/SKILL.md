@@ -5,7 +5,8 @@ description: Use in the Obligated framework repository to review or revise the s
 
 # Maintain the Obligated skill
 
-Read `.agents/skills/obligated/SKILL.md`.
+Read `package/.agents/skills/obligated/SKILL.md`.
+For approved revisions, keep `.agents/skills/obligated/SKILL.md` identical to the shipped copy.
 Keep `maintain-obligated` out of project installs and regeneration inputs.
 For review requests, leave shipped files unchanged.
 

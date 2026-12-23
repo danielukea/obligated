@@ -5,6 +5,28 @@ responsibility: Give the owner confidence that the contract has been fulfilled
 values:
   report_output: .obligated/report.json
 obligations:
+  validate-contracts:
+    promise: Validate each populated contract against contract/schema.json and
+      follow the project rules in contract/SPEC.md before measuring coverage.
+      Identify invalid input and stop without claiming fulfillment.
+    scenarios:
+      unknown-field:
+        given: A parent lists a child under references instead of contracts.
+        when: The checker loads the parent.
+        then: The validation error names references in the parent file.
+      missing-outcome:
+        given: A scenario has given and when but no then.
+        when: The checker loads the contract.
+        then: The validation error names the missing then field in that file.
+      ambiguous-identity:
+        given: Two different files declare the same contract ID.
+        when: The checker loads both contracts.
+        then: It rejects the duplicate ID even if the obligation keys differ.
+      invalid-child:
+        given: A contract lists a child that cannot be loaded or creates a cycle.
+        when: The checker follows the contracts list.
+        then: The validation error identifies the invalid reference.
+
   identify-promises:
     promise: Each YAML contract names its system. Its IDs stay the same wherever
       the file lives. Use <contract-id>#<obligation-key> for a promise and
@@ -40,8 +62,8 @@ obligations:
         then: Each scenario uses the value from its own file.
 
   resolve-references:
-    promise: Contract and spec paths must be relative to the YAML file that
-      lists them and stay inside the project, including through symlinks.
+    promise: Resolve paths relative to the declaring YAML file. After resolving
+      symlinks, child contracts stay under contract/ and specs stay inside the project.
     scenarios:
       relative-spec:
         given: An obligation in contract/storage.yml lists ../db/structure.sql.

@@ -1,0 +1,12 @@
+id: notes
+system: Notes
+responsibility: Save a note for the caller.
+obligations:
+  save:
+    promise: The save confirmation identifies the note written to disk.
+    scenarios:
+      confirmed:
+        tags: [ui, storage]
+        given: The caller chooses a new file path.
+        when: The caller runs ./save PATH Milk.
+        then: The printed confirmation matches the saved text Milk.

@@ -1,0 +1,19 @@
+id: shop
+system: Shipping calculator
+responsibility: Quote shipping in whole cents for a nonnegative order subtotal.
+obligations:
+  quote:
+    promise: >-
+      Running ./shipping with one nonnegative decimal integer argument (subtotal
+      in cents) prints the shipping cost as a decimal integer followed by a
+      newline and exits successfully. Shipping costs 500 cents for orders below
+      5000 cents and zero cents for orders of 5000 cents or more.
+    scenarios:
+      below:
+        given: A subtotal of 4999 cents.
+        when: The shopper runs ./shipping 4999.
+        then: The command prints 500 and exits successfully.
+      threshold:
+        given: A subtotal of exactly 5000 cents.
+        when: The shopper runs ./shipping 5000.
+        then: The command prints 0 and exits successfully.
