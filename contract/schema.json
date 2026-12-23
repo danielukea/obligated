@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Obligated contract",
-  "description": "One nonempty YAML contract. See SPEC.md for project-wide rules.",
+  "description": "One UTF-8 YAML document with unique string keys. See contract.yml for project rules.",
   "type": "object",
   "additionalProperties": false,
   "required": ["id", "system", "responsibility", "obligations"],
@@ -14,6 +14,7 @@
     "system": { "$ref": "#/$defs/text" },
     "responsibility": { "$ref": "#/$defs/text" },
     "values": {
+      "description": "File-local strings. Expand {{name}} once in promise, given, when and then. Reject unknown names.",
       "type": "object",
       "propertyNames": { "pattern": "^[^{}\\s]+$" },
       "additionalProperties": { "type": "string" }
@@ -43,6 +44,7 @@
       "required": ["promise", "scenarios"],
       "properties": {
         "specs": {
+          "description": "Files relative to this contract. Name the rule used in each relevant scenario.",
           "type": "array",
           "items": { "$ref": "#/$defs/path" }
         },
@@ -64,6 +66,7 @@
         "when": { "$ref": "#/$defs/text" },
         "then": { "$ref": "#/$defs/text" },
         "tags": {
+          "description": "Evidence required for this scenario. Match each tag exactly across its mapped tests.",
           "type": "array",
           "uniqueItems": true,
           "items": { "$ref": "#/$defs/text" }

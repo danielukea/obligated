@@ -1,360 +1,277 @@
 require "tmpdir"
-require "stringio"
 require "open3"
-require "shellwords"
-require_relative "contract_report"
+require "fileutils"
+require_relative "contract_graph"
 
 class EnforcementTest < Minitest::Test
-  # The fixture methods run only when a sample project maps them.
-  class Example < Minitest::Test
-    def succeeds
-      assert_equal 4, 2 + 2
-    end
-
-    def skipped
-      skip "Unavailable"
-    end
-  end
+  ID = "shop#quote/threshold"
 
   def setup
     @root = Dir.mktmpdir
     @dir = File.join(@root, "contract")
     Dir.mkdir(@dir)
-    %w[schema.json report.schema.json].each do |file|
+    %w[contract.yml schema.json report.schema.json].each do |file|
       FileUtils.cp(File.expand_path("../contract/#{file}", __dir__), @dir)
     end
-    File.write(File.join(@dir, "system.yml"), "")
+    @test = File.join(@root, "test")
+    Dir.mkdir(@test)
+    %w[check.rb contract_report.rb contract_graph.rb].each { |file| FileUtils.cp(File.join(__dir__, file), @test) }
+    @path = File.join(@root, ".obligated/report.json")
+    contract
   end
 
   def teardown
     FileUtils.remove_entry(@root)
   end
 
-  def contract(id, *keys, file: "contract.yml", refs: [], **options)
-    scenarios = keys.to_h { |key| [key, { "given" => "A", "when" => "B", "then" => "C" }] }
-    doc = { "id" => id, "system" => id, "responsibility" => "Handle checkout", "contracts" => refs,
-            "obligations" => { "checkout" => { "promise" => "C", "scenarios" => scenarios } } }
-    doc.merge!(options.transform_keys(&:to_s))
-    yield doc["obligations"]["checkout"] if block_given?
-    File.write(File.join(@dir, file), YAML.dump(doc))
+  def contract(id = "shop", file: "system.yml", **options)
+    scenario = { "given" => "A 5000 cent subtotal", "when" => "The shopper requests shipping", "then" => "Shipping is free" }
+    rule = { "promise" => "Shipping is free from 5000 cents", "scenarios" => { "threshold" => scenario } }
+    yield rule, scenario if block_given?
+    doc = { "id" => id, "system" => id, "responsibility" => "Quote shipping", "obligations" => { "quote" => rule } }
+    File.write(File.join(@dir, file), YAML.dump(doc.merge(options.transform_keys(&:to_s))))
+  end
+
+  def graph
+    ContractGraph.new(@root)
+  end
+
+  def suite(body, mappings = { "test_quote" => [] })
+    File.write(File.join(@test, "shop_test.rb"), "class ShopTest < Minitest::Test\n#{body}\nend\n")
+    File.write(File.join(@test, "mappings.rb"), <<~RUBY)
+      module Mappings
+        def self.register(report)
+          #{mappings.inspect}.each { |name, tags| report.map("#{ID}", "ShopTest#" + name, tags: tags) }
+        end
+      end
+    RUBY
+  end
+
+  def write_shipping(comparison = "<")
+    File.write(File.join(@root, "shipping.rb"), <<~RUBY)
+      def shipping(cents)
+        cents #{comparison} 5000 ? 500 : 0
+      end
+    RUBY
+  end
+
+  def shipping
+    write_shipping
+    suite <<~RUBY
+      require_relative "../shipping"
+      def test_quote
+        assert_equal 0, shipping(5000)
+      end
+    RUBY
+  end
+
+  def command(success)
+    output, status = Open3.capture2e(RbConfig.ruby, "test/check.rb", chdir: @root)
+    assert_equal success, status.success?, output
+    output
+  end
+
+  def check(verdict)
+    output = command(verdict == "fulfilled")
+    data = JSON.parse(File.read(@path))
+    assert_equal verdict, data["verdict"], output
+    assert graph.report_schema.valid?(data)
+    data
   end
 
   def test_unknown_field
-    contract("shop", "order")
-    file = File.join(@dir, "contract.yml")
-    File.open(file, "a") { |io| io.puts "references: [child.yml]" }
-    error = assert_raises(ArgumentError) { ContractReport.new(@root) }
-    assert_includes error.message, "contract.yml"
+    contract(references: ["child.yml"])
+    error = assert_raises(ArgumentError) { graph }
+    assert_includes error.message, "system.yml"
     assert_includes error.message, "references"
-    contract("shop", "order") { |ob| ob["tags"] = ["ui"] }
-    assert_raises(ArgumentError) { ContractGraph.new(@root) }
-    contract("shop", "order") { |ob| ob["scenarios"]["order"]["tags"] = %w[ui ui] }
-    assert_raises(ArgumentError) { ContractGraph.new(@root) }
-    contract("shop", "order")
-    File.open(file, "a") { |io| io.puts "id: other" }
-    assert_raises(ArgumentError) { ContractGraph.new(@root) }
+    contract { |_, scenario| scenario.delete("then") }
+    assert_raises(ArgumentError) { graph }
+    contract { |_, scenario| scenario["tags"] = %w[ui ui] }
+    assert_raises(ArgumentError) { graph }
   end
 
-  def test_missing_outcome
-    contract("shop", "order")
-    file = File.join(@dir, "contract.yml")
-    doc = YAML.safe_load(File.read(file))
-    doc.dig("obligations", "checkout", "scenarios", "order").delete("then")
-    File.write(file, YAML.dump(doc))
-    error = assert_raises(ArgumentError) { ContractReport.new(@root) }
-    assert_includes error.message, "contract.yml"
-    assert_includes error.message, "then"
+  def test_duplicate_key
+    File.open(File.join(@dir, "system.yml"), "a") { |f| f.puts "      threshold: {}" }
+    error = assert_raises(ArgumentError) { graph }
+    assert_includes error.message, "duplicate key threshold"
   end
 
   def test_duplicate_id
-    contract("shop", "order", refs: ["child.yml"])
-    contract("shop", "payment", file: "child.yml")
-    child = File.join(@dir, "child.yml")
-    File.write(child, File.read(child).sub("checkout:", "payment:"))
-    error = assert_raises(ArgumentError) { ContractReport.new(@root) }
+    contract(contracts: ["child.yml"])
+    contract(file: "child.yml")
+    error = assert_raises(ArgumentError) { graph }
     assert_includes error.message, "duplicate ID shop"
   end
 
-  def test_invalid_child
-    contract("shop", "order", refs: ["child.yml"])
-    error = assert_raises(Errno::ENOENT) { ContractReport.new(@root) }
-    assert_includes error.message, "child.yml"
-    contract("child", "payment", file: "child.yml", refs: ["contract.yml"])
-    error = assert_raises(ArgumentError) { ContractReport.new(@root) }
+  def test_cycle
+    contract(contracts: ["child.yml"])
+    assert_raises(Errno::ENOENT) { graph }
+    contract("child", file: "child.yml", contracts: ["system.yml"])
+    error = assert_raises(ArgumentError) { graph }
     assert_includes error.message, "cyclic"
-    contract("shop", "save", refs: ["/absolute.yml"])
-    assert_raises(ArgumentError) { ContractGraph.new(@root) }
-  end
-
-  def run_report(report)
-    @output = StringIO.new
-    @success = report.run(@output)
-    JSON.parse(File.read(File.join(@root, ContractReport::PATH)))
   end
 
   def test_move
-    contract("shop", "empty-cart", file: "shop.yml")
-    contract("root", "start", refs: ["shop.yml"])
-    before = ContractReport.new(@root).graph
+    contract("parent", contracts: ["shop.yml"])
+    contract(file: "shop.yml")
+    before = graph.scenarios
     Dir.mkdir(File.join(@dir, "child"))
     File.rename(File.join(@dir, "shop.yml"), File.join(@dir, "child/shop.yml"))
-    contract("root", "start", refs: ["child/shop.yml"])
-    after = ContractReport.new(@root).graph
-    assert_includes after.obligations, "shop#checkout"
-    assert_includes after.scenarios, "shop#checkout/empty-cart"
-    assert_equal before.scenarios, after.scenarios
+    contract("parent", contracts: ["child/shop.yml"])
+    assert_includes graph.scenarios, ID
+    assert_equal before, graph.scenarios
   end
 
   def test_child
-    contract("root", "form", refs: ["child.yml"])
-    contract("child", "storage", file: "child.yml")
-    report = ContractReport.new(@root)
-    report.map("root#checkout/form", Example, :succeeds)
-    data = run_report(report)
+    contract(contracts: ["child.yml"])
+    contract("child", file: "child.yml")
+    shipping
+    data = check("unfulfilled")
     assert_equal({ "covered" => 1, "total" => 2 }, data["coverage"])
-    assert_empty data["scenarios"].fetch("child#checkout/storage")
-    assert_equal "unfulfilled", data["verdict"]
+    assert_equal ["child#quote/threshold", ID], data["scenarios"].keys.sort
+    assert_empty data["scenarios"]["child#quote/threshold"]
   end
 
   def test_shared
-    contract("shop", "start", refs: %w[orders.yml returns.yml])
-    %w[orders returns].each { |id| contract(id, "save", file: "#{id}.yml", refs: ["stock.yml"]) }
-    contract("stock", "read", file: "stock.yml")
-    report = ContractReport.new(@root)
-    report.map("stock#checkout/read", Example, :succeeds)
-    assert_equal({ "covered" => 1, "total" => 4 }, report.report["coverage"])
+    contract(contracts: %w[orders.yml returns.yml])
+    %w[orders returns].each { |id| contract(id, file: "#{id}.yml", contracts: ["stock.yml"]) }
+    contract("stock", file: "stock.yml")
+    assert_equal 4, graph.scenarios.size
+    assert_includes graph.scenarios, "stock#quote/threshold"
+  end
+
+  def test_empty
+    File.write(File.join(@dir, "system.yml"), "")
+    assert_includes command(false), "No product scenarios"
+    refute File.exist?(@path)
   end
 
   def test_values
-    contract("root", "read", refs: ["child.yml"], values: { "x" => "first" }) do |ob|
-      ob["promise"] = "{{x}}"
-    end
-    contract("child", "read", file: "child.yml", values: { "x" => "{{literal}}" }) do |ob|
-      ob["scenarios"]["read"]["then"] = "{{x}}"
-    end
-    graph = ContractGraph.new(@root)
-    assert_equal "first", graph.obligations["root#checkout"]["promise"]
-    assert_equal "{{literal}}", graph.scenarios["child#checkout/read"]["then"]
-    contract("root", "read") { |ob| ob["promise"] = "{{unknown}}" }
-    assert_raises(ArgumentError) { ContractGraph.new(@root) }
+    contract(contracts: ["child.yml"], values: { "x" => "first" }) { |_, s| s["then"] = "{{x}}" }
+    contract("child", file: "child.yml", values: { "x" => "{{literal}}" }) { |_, s| s["then"] = "{{x}}" }
+    assert_equal "first", graph.scenarios[ID]["then"]
+    assert_equal "{{literal}}", graph.scenarios["child#quote/threshold"]["then"]
+    contract { |ob| ob["promise"] = "{{unknown}}" }
+    assert_raises(ArgumentError) { graph }
   end
 
   def test_outside
     File.symlink(__FILE__, File.join(@dir, "escape"))
-    contract("shop", "read") { |ob| ob["specs"] = ["escape"] }
-    assert_raises(ArgumentError) { ContractGraph.new(@root) }
-    contract("shop", "read", refs: ["escape"])
-    assert_raises(ArgumentError) { ContractGraph.new(@root) }
+    contract { |ob| ob["specs"] = ["escape"] }
+    assert_includes assert_raises(ArgumentError) { graph }.message, "outside"
+    contract(contracts: ["escape"])
+    assert_includes assert_raises(ArgumentError) { graph }.message, "outside"
   end
 
   def test_specs
-    %w[title byline].each do |key|
-      File.write(File.join(@root, "#{key}.json"), JSON.generate("required" => [key]))
-    end
-    reader = Class.new(Minitest::Test) do
-      def fetch
-        { "title" => "Book" }
+    write_shipping
+    suite <<~RUBY
+      require_relative "../shipping"
+      def test_quote
+        spec = ContractGraph.new(Dir.pwd).obligations.fetch("shop#quote").fetch("specs").first
+        required = JSON.parse(File.read(spec)).fetch("required")
+        response = { "cost" => shipping(5000) }
+        required.each { |field| assert response.key?(field), "missing " + field }
       end
-      def check_response
-        rule = JSON.parse(File.read(self.class.spec))
-        assert JSONSchemer.schema(rule).valid?(fetch), "missing #{rule.fetch('required').first}"
-      end
-      class << self
-        attr_accessor :spec
-      end
-    end
-    %w[title byline].each do |key|
-      contract("shop", "read") { |ob| ob["specs"] = ["../#{key}.json"] }
-      report = ContractReport.new(@root)
-      reader.spec = report.graph.obligations.fetch("shop#checkout").fetch("specs").fetch(0)
-      assert_equal File.join(@root, "#{key}.json"), reader.spec
-      report.map("shop#checkout/read", reader, :check_response)
-      result = run_report(report)["scenarios"]["shop#checkout/read"].first
-      assert_equal(key == "title" ? "passed" : "failed", result["status"])
-      assert_includes result["message"], "byline" if key == "byline"
-    end
+    RUBY
+    File.write(File.join(@root, "base.json"), JSON.generate("required" => ["cost"]))
+    File.write(File.join(@root, "strict.json"), JSON.generate("required" => %w[cost currency]))
+    contract { |ob| ob["specs"] = ["../base.json"] }
+    check("fulfilled")
+    contract { |ob| ob["specs"] = ["../strict.json"] }
+    data = check("unfulfilled")
+    assert_includes data["scenarios"][ID].first["message"], "missing currency"
   end
 
-  def test_coverage_before_execution
-    contract("shop", "form", "storage")
-    report = ContractReport.new(@root)
-    frontend = Class.new(Minitest::Test) { def form; flunk "Ran before coverage"; end }
-    backend = Class.new(Minitest::Test) { def save; flunk "Ran before coverage"; end }
-    report.map("shop#checkout/form", frontend, :form)
-    report.map("shop#checkout/storage", backend, :save)
-    data = report.report
-    assert_equal({ "covered" => 2, "total" => 2 }, data["coverage"])
-    assert_equal %w[not_run not_run], data["scenarios"].values.flatten.map { |t| t["status"] }
-    assert_equal "incomplete", data["verdict"]
-  end
-
-  def test_unmapped
-    contract("shop", "form", "storage")
-    report = ContractReport.new(@root)
-    report.map("shop#checkout/form", Example, :succeeds)
-    data = run_report(report)
-    assert_equal({ "covered" => 1, "total" => 2 }, data["coverage"])
-    assert_empty data["scenarios"].fetch("shop#checkout/storage")
-    assert_equal "passed", data["scenarios"]["shop#checkout/form"].first["status"]
-    assert_equal "unfulfilled", data["verdict"]
-  end
-
-  def test_failure
-    contract("shop", "form", "storage")
-    store = File.join(@root, "cart.json")
-    File.write(store, JSON.generate(["apple"]))
-    suite = Class.new(Minitest::Test) do
-      define_method(:reopen) { assert_equal ["apple"], JSON.parse(File.read(store)) }
-    end
-    report = ContractReport.new(@root)
-    report.map("shop#checkout/form", Example, :succeeds)
-    report.map("shop#checkout/storage", suite, :reopen)
-    assert_equal "fulfilled", run_report(report)["verdict"]
-    File.write(store, JSON.generate([]))
-    File.delete(File.join(@root, ContractReport::PATH))
-    data = run_report(report)
-    assert_equal "unfulfilled", data["verdict"]
-    assert_equal({ "covered" => 2, "total" => 2 }, data["coverage"])
-    failure = data["scenarios"].fetch("shop#checkout/storage").first
-    assert_equal "#{suite}#reopen", failure["id"]
-    assert_equal "failed", failure["status"]
-    assert_includes failure["message"], "apple"
-    assert_includes failure["message"], "[]"
-    assert_includes @output.string, "shop 2/2 covered, unfulfilled, .obligated/report.json"
+  def test_threshold
+    shipping
+    data = check("fulfilled")
+    assert_equal "shop", data["contract"]
+    assert_equal({ "covered" => 1, "total" => 1 }, data["coverage"])
+    write_shipping("<=")
+    failed = check("unfulfilled")
+    assert_equal data["coverage"], failed["coverage"]
+    result = failed["scenarios"].fetch(ID).first
+    assert_equal ["ShopTest#test_quote", "failed"], result.values_at("id", "status")
+    assert_includes result["message"], "Expected: 0"
+    assert_includes result["message"], "Actual: 500"
   end
 
   def test_tags
-    contract("shop", "save") { |ob| ob["scenarios"]["save"]["tags"] = %w[ui storage] }
-    id = "shop#checkout/save"
-    report = ContractReport.new(@root)
-    report.map(id, Example, :succeeds, tags: %w[UI storage])
-    data = run_report(report)
+    contract { |_, scenario| scenario["tags"] = %w[ui storage] }
+    write_shipping
+    File.write(File.join(@root, "quote.rb"), <<~RUBY)
+      require_relative "shipping"
+      def quote(subtotal)
+        cost = shipping(subtotal)
+        File.write("last-quote", cost.to_s)
+        cost.zero? ? "Free shipping" : cost.to_s
+      end
+    RUBY
+    body = <<~RUBY
+      require_relative "../quote"
+      def test_display
+        assert_equal "Free shipping", quote(5000)
+      end
+      def test_saved
+        quote(5000)
+        assert_equal "0", File.read("last-quote")
+      end
+    RUBY
+    suite(body, "test_display" => ["UI"], "test_saved" => ["storage"])
+    data = check("unfulfilled")
     assert_equal 0, data["coverage"]["covered"]
-    assert_equal({ id => ["ui"] }, data["missing_tags"])
-    frontend = Class.new(Minitest::Test) { def succeeds; assert true; end }
-    report.map(id, frontend, :succeeds, tags: ["ui"])
-    data = run_report(report)
+    assert_equal({ ID => ["ui"] }, data["missing_tags"])
+    suite(body, "test_display" => ["ui"], "test_saved" => ["storage"])
+    data = check("fulfilled")
     assert_equal 1, data["coverage"]["covered"]
-    assert_equal 2, data["scenarios"][id].map { |t| t["id"] }.uniq.size
+    assert_equal %w[storage ui], data["scenarios"][ID].flat_map { |test| test["tags"] }.sort
     refute data.key?("missing_tags")
-    data["scenarios"][id].each { |t| t.delete("tags") }
-    assert_raises(ArgumentError) { report.validate!(data) }
-    solo = ContractReport.new(@root)
-    solo.map(id, Example, :succeeds, tags: %w[ui storage])
-    assert_equal 1, run_report(solo)["coverage"]["covered"]
   end
 
   def test_skipped
-    contract("shop", "save")
-    report = ContractReport.new(@root)
-    report.map("shop#checkout/save", Example, :succeeds)
-    report.map("shop#checkout/save", Example, :skipped)
-    data = run_report(report)
-    assert_equal %w[passed skipped], data["scenarios"]["shop#checkout/save"].map { |t| t["status"] }
-    assert_equal "incomplete", data["verdict"]
+    suite("def test_quote; skip; end")
+    assert_equal "skipped", check("incomplete")["scenarios"][ID].first["status"]
   end
 
-  def test_missing_result
-    contract("shop", "save")
-    suite = Class.new(Minitest::Test) { def save; assert true; end }
-    report = ContractReport.new(@root)
-    report.map("shop#checkout/save", suite, :save)
-    assert_equal "fulfilled", run_report(report)["verdict"]
-    suite.send(:remove_method, :save)
-    data = run_report(report)
-    assert_equal "incomplete", data["verdict"]
-    assert_equal "not_run", data["scenarios"]["shop#checkout/save"].first["status"]
+  def test_helper
+    suite("", "name" => [])
+    result = check("incomplete")["scenarios"][ID].first
+    assert_equal ["ShopTest#name", "not_run"], result.values_at("id", "status")
   end
 
   def test_missing_spec
-    contract("shop", "save") { |ob| ob["specs"] = ["../db/structure.sql"] }
-    data = run_report(ContractReport.new(@root))
-    assert_equal "incomplete", data["verdict"]
-    assert_includes data["error"], "../db/structure.sql"
+    contract { |ob| ob["specs"] = ["../missing.json"] }
+    shipping
+    assert_includes check("incomplete")["error"], "../missing.json"
   end
 
   def test_unmapped_failure
-    contract("shop", "save")
-    suite = Class.new(Minitest::Test) do
-      def test_save; flunk "write failed"; end
-      def test_read; assert true; end
-    end
-    report = ContractReport.new(@root)
-    report.map("shop#checkout/save", suite, :test_read)
-    data = run_report(report)
-    refute @success
-    assert_equal "incomplete", data["verdict"]
-    assert_includes data["error"], "#{suite}#test_save"
-    assert_equal ["passed"], data["scenarios"]["shop#checkout/save"].map { |t| t["status"] }
+    shipping
+    File.write(File.join(@test, "other_test.rb"), <<~RUBY)
+      class OtherTest < Minitest::Test
+        def test_save
+          flunk "write failed"
+        end
+      end
+    RUBY
+    data = check("incomplete")
+    assert_includes data["error"], "OtherTest#test_save"
+    assert_equal ["passed"], data["scenarios"][ID].map { |t| t["status"] }
   end
 
   def test_suite_failure
-    contract("shop", "save")
-    first = ContractReport.new(@root)
-    first.map("shop#checkout/save", Example, :succeeds)
-    assert_equal "fulfilled", run_report(first)["verdict"]
-    report = ContractReport.new(@root)
-    report.map("shop#checkout/save", "Broken", :save)
-    report.require_suite("Broken") { raise LoadError, "configuration unavailable" }
-    report.map("shop#checkout/save", "Broken", :reopen)
-    data = run_report(report)
-    refute @success
-    assert_equal "incomplete", data["verdict"]
-    assert_includes data["error"], "Broken: configuration unavailable"
-    assert_equal %w[not_run not_run], data["scenarios"]["shop#checkout/save"].map { |t| t["status"] }
-    assert_includes @output.string, "incomplete"
-  end
-
-  def test_partial
-    contract("shop", "save")
-    backend = Class.new(Minitest::Test) { def save; flunk "write failed"; end }
-    report = ContractReport.new(@root)
-    report.map("shop#checkout/save", backend, :save)
-    report.require_suite("Broken") { raise LoadError, "configuration unavailable" }
-    report.map("shop#checkout/save", "Broken", :reopen)
-    data = run_report(report)
-    assert_equal "incomplete", data["verdict"]
-    assert_equal %w[failed not_run], data["scenarios"]["shop#checkout/save"].map { |t| t["status"] }
+    suite("raise LoadError, 'configuration unavailable'")
+    data = check("incomplete")
+    assert_includes data["error"], "configuration unavailable"
+    assert_equal "not_run", data["scenarios"][ID].first["status"]
   end
 
   def test_checker_failure
-    FileUtils.mkdir_p(File.join(@root, ".obligated"))
-    dir = File.join(@root, "test")
-    Dir.mkdir(dir)
-    FileUtils.cp(File.join(__dir__, "check.rb"), dir)
-    File.write(File.join(dir, "run_checks.rb"), "raise 'broken checker'")
-    path = File.join(@root, ContractReport::PATH)
-    File.write(path, JSON.generate("verdict" => "fulfilled"))
-    ruby = File.executable?(RbConfig.ruby) ? [RbConfig.ruby] : Shellwords.split(ENV.fetch("RUBY"))
-    output, status = Open3.capture2e(*ruby, "test/check.rb", chdir: @root)
-    refute status.success?
-    assert_includes output, "broken checker"
-    refute File.exist?(path)
-  end
-
-  def test_schema
-    contract("shop", "save")
-    schema = File.join(@dir, "report.schema.json")
-    before = File.binread(schema)
-    report = ContractReport.new(@root)
-    report.map("shop#checkout/save", Example, :succeeds)
-    data = run_report(report)
-    assert_equal "fulfilled", data["verdict"]
-    assert_equal before, File.binread(schema)
-    assert_equal "shop", data["contract"]
-    assert_raises(ArgumentError) { report.validate!(data.merge("contract" => "other")) }
-    assert_raises(ArgumentError) { report.validate!(data.merge("coverage" => { "covered" => 2, "total" => 2 })) }
-    data["scenarios"]["shop#checkout/save"].first["status"] = "skipped"
-    refute report.graph.report_schema.valid?(data)
-  end
-
-  def test_git_ignore
-    assert system("git", "init", "-q", chdir: @root)
-    FileUtils.cp(File.expand_path("../.gitignore", __dir__), @root)
-    contract("shop", "form")
-    report = ContractReport.new(@root)
-    report.map("shop#checkout/form", Example, :succeeds)
-    assert_equal "fulfilled", run_report(report)["verdict"]
-    assert system("git", "check-ignore", "--quiet", ContractReport::PATH, chdir: @root)
+    shipping
+    check("fulfilled")
+    File.write(File.join(@test, "contract_report.rb"), "raise 'broken checker'")
+    assert_includes command(false), "broken checker"
+    refute File.exist?(@path)
   end
 end

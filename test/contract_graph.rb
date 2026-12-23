@@ -2,7 +2,6 @@ require "json"
 require "json_schemer"
 require "yaml"
 
-# Both installed roots share a single inventory, including shared children.
 class ContractGraph
   attr_reader :id, :obligations, :scenarios, :errors, :report_schema
 
@@ -16,8 +15,7 @@ class ContractGraph
     @obligations = {}
     @scenarios = {}
     @errors = []
-    enforcement = load_contract("contract.yml")
-    @id = load_contract("system.yml", allow_empty: true) || enforcement
+    @id = load_contract("system.yml", allow_empty: true)
   end
 
   private
