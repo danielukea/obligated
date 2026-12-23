@@ -1,14 +1,49 @@
 # Obligated
 
-Obligated is a runnable contract enforcement framework inspired by the impatient programming's contract. This project defines a declarative system framework for defining a project. Obligated is built for maximum portability, the first step of the bootstrap is building the contract system per the /contract/contract.yml spec. This teaches agents how to enforce a contract, and make it runnable using native testing tools to build a contract enforcement and coverage system.
+Write down what a caller can rely on. Connect each example to a native test so
+you can see which promises have evidence and what happened on the last run.
 
+## Start with one obligation
 
-## Regeneration
+Build the standalone installer in this checkout with
+`ruby script/installer.rb > install.sh`. From your project root, run
+`sh /path/to/install.sh`. The installer preserves your product contract.
+It stops if an existing framework file differs from the shipped copy.
 
-In the age of AI Native applications, what keeps us from simply regenerating entire applications to the correct stack? Simply not knowing if we meet feature parity with our initial system. Obligated's contract system allows you to regenerate your system into any other language, by simply having the agents build to spec, starting with the contract.yml. It teaches agents to write good contract obligations, and work with the developer to define a system. We believe that the future of development doesn't include looking at the code, but rather looking at the spec with an agent.
+Ask your agent to use the [Obligated skill](.agents/skills/obligated/SKILL.md)
+to write a promise in `contract/system.yml`. For example, a shipping calculator
+might start with this contract.
 
-## Examples
+```yaml
+id: shop
+system: Shop
+responsibility: Quote shipping charges in cents.
+obligations:
+  quote:
+    promise: Orders of at least 5000 cents qualify for free shipping.
+    scenarios:
+      threshold:
+        given: An order subtotal of exactly 5000 cents.
+        when: The shopper requests a shipping quote.
+        then: The shipping charge is zero.
+```
 
-Example bootstrapped applications.
+## Connect your tests
 
-./examples/README.md
+The installer supplies contracts, schemas and the skill. To run checks, ask
+your agent to implement [contract/contract.yml](contract/contract.yml) with
+your existing test runner. Map `shop#quote/threshold` to a test that actually
+requests a quote at 5000 cents. Keep the normal suite running, including tests
+without mappings. Ignore `.obligated/report.json` in Git.
+
+An unmapped scenario gives **0/1 covered**. If its test runs and fails,
+the result is **1/1 covered, unfulfilled**. When you change a promise, review
+the assertion too. A stable ID alone cannot tell you whether the test still
+checks the right outcome.
+
+## Develop Obligated
+
+Install Ruby 3.1+, Minitest and `json_schemer`. Run `ruby test/check.rb --validate`
+to check the definitions or `ruby test/check.rb` to run the suite and write the
+[report](contract/report.schema.json). See [our contracts](contract/README.md)
+for how this repository uses its own checker.

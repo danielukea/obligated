@@ -1,58 +1,188 @@
 id: obligated/enforcement
 system: Contract enforcement
-responsibility: Give the owner confidence that the contract has been fulfilled
-  by showing which scenarios the tests cover and what those tests observed.
+responsibility: Show which product scenarios the project's native tests cover and what this run observed.
 obligations:
+  validate-contracts:
+    specs: [schema.json]
+    promise: Reject invalid YAML contracts before measuring coverage. Each populated
+      file must be one UTF-8 document with unique string keys matching the schema.
+    scenarios:
+      unknown-field:
+        given: A parent uses references instead of contracts.
+        when: The checker loads the parent.
+        then: The error names the file and the unknown field.
+      duplicate-key:
+        given: A document repeats a scenario key.
+        when: The checker loads it.
+        then: The checker rejects the duplicate key.
+
   identify-promises:
-    promise: Each YAML contract names its system and identifies each observable
-      promise as <contract-id>#<obligation-key> and each scenario as
-      <contract-id>#<obligation-key>/<scenario-key>.
+    promise: Identify each scenario as <contract-id>#<obligation-key>/<scenario-key> regardless of file location.
     scenarios:
       move-contract:
-        given: A contract with ID shop defines an empty-cart scenario under checkout.
-        when: The contract file moves to another directory.
-        then: The full IDs remain shop#checkout and shop#checkout/empty-cart.
+        given: A shop contract declares quote/threshold.
+        when: The owner moves the file and updates the parent path.
+        then: The scenario ID remains shop#quote/threshold.
+
+  include-child-contracts:
+    promise: Count only scenarios reachable from contract/system.yml, once each.
+      Follow contracts relative to the declaring file. An empty starter defines no scenarios.
+    scenarios:
+      referenced-contract:
+        given: The product has one scenario and includes a child with one scenario.
+        when: The developer runs the checks.
+        then: The report contains exactly the two product scenario IDs.
+      shared-child:
+        given: Two children include the same stock contract.
+        when: The checker loads the product.
+        then: Each stock scenario counts once.
+      empty-product:
+        given: The product file is empty.
+        when: The developer runs the checks.
+        then: The checker reports no product scenarios without claiming fulfillment.
+
+  reject-ambiguous-contracts:
+    promise: Reject any contract graph in which a contract cannot be resolved uniquely.
+    scenarios:
+      cycle:
+        given: A child includes its own parent.
+        when: The checker follows the reference.
+        then: The checker rejects the cycle.
+      duplicate-id:
+        given: Different files declare the same contract ID.
+        when: The checker loads them.
+        then: The checker rejects the duplicate ID.
+
+  resolve-references:
+    promise: After symlink resolution, keep child files under contract/ and referenced
+      specs inside the project. Resolve paths relative to the declaring file.
+    scenarios:
+      outside-project:
+        given: A spec links outside the project.
+        when: The checker loads the obligation.
+        then: The checker rejects the path.
+      outside-contract:
+        given: A child links to a file outside contract/.
+        when: The checker loads the parent.
+        then: The checker rejects the path.
+
+  reuse-values:
+    promise: Expand each name in double braces once from the declaring file's values in promise, given, when or then.
+    scenarios:
+      local-value:
+        given: A parent and child define the same name differently.
+        when: Both use the name in a scenario.
+        then: Each scenario uses its own file's value.
+
+  check-specs:
+    promise: A test of a rule named in a scenario reads the current file listed under specs.
+    scenarios:
+      changed-reference:
+        given: A response passes a spec that requires a cost.
+        when: The owner points the obligation at a spec that also requires a currency.
+        then: The same test fails on the missing currency.
 
   cover-scenarios:
-    promise: A scenario is covered when its full ID maps to one or more tests
-      that check its expected outcome. The tests can run in any project-native suite.
-      A contract is fully covered when every scenario has such a mapping, regardless of test results.
+    promise: Count a scenario once when mapped tests check its promised outcome
+      through the named interface and collectively supply every required tag.
+      Match tags exactly. Test status does not change coverage.
     scenarios:
-      frontend-and-backend-suites:
-        given: A form scenario maps to frontend tests for its validation message,
-          and a storage scenario maps to backend tests for its saved value.
-        when: Coverage is reported before either suite runs.
-        then: Both scenarios count as covered. Both still lack execution evidence.
+      unmapped-scenario:
+        given: Only one of two scenarios maps to a test.
+        when: The mapped test passes.
+        then: Coverage is 1/2.
+      failing-test:
+        given: The only scenario maps to a test.
+        when: The test fails.
+        then: Coverage remains 1/1.
+      combined-tags:
+        given: Two tests provide ui and storage respectively for a scenario requiring both.
+        when: Both tests run.
+        then: Coverage is 1/1.
+      missing-tag:
+        given: The only scenario requires ui but its test provides UI.
+        when: The test passes.
+        then: Coverage is 0/1.
 
   report-every-obligation:
-    promise: Every completed run, including one with failing tests, writes its JSON report
-      to .obligated/report.json relative to the project root. It prints a short summary
-      with the covered and total scenario counts, the fulfillment verdict, and the report path.
-      In Git projects, the project's Git ignore rules exclude the report.
-      The report accounts for every declared obligation and scenario by full ID.
-      It reports the contract as fulfilled only when every scenario is covered and
-      all mapped tests have run and passed.
+    specs: [report.schema.json]
+    promise: Record every scenario under its full ID in a report matching the
+      schema. List only native results from this invocation with suite-qualified
+      IDs. Use an empty list for unmapped scenarios and not_run for missing results.
     scenarios:
-      missing-check:
-        given: An obligation has two scenarios, and only one maps to tests.
-        when: All mapped tests pass.
-        then: The report shows one of two scenarios covered, the passing evidence,
-          and the full ID of the uncovered scenario.
       observed-violation:
-        given: A contract has two scenarios, each mapped to one native test.
-        when: Both tests run, one passes, and the other fails an assertion.
-        then: The report shows two of two scenarios covered and marks the contract unfulfilled.
-          It identifies the failed test, its scenario and obligation by full ID,
-          and the assertion failure recorded by the test runner. The printed summary
-          shows 2/2 covered, an unfulfilled verdict, and .obligated/report.json.
-      referenced-contract:
-        given: A root contract has one mapped scenario and references a child contract
-          with one uncovered scenario.
-        when: The owner evaluates the root contract and the mapped test passes.
-        then: The report shows one of two scenarios covered, identifies the child's
-          uncovered scenario by full ID, and marks the root contract unfulfilled.
-      git-ignored-report:
-        given: A Git project has one scenario mapped to one native test.
-        when: The test passes and the run completes.
-        then: The JSON report at .obligated/report.json records the fulfilled verdict.
-          The project's Git ignore rules exclude that file from ordinary staging.
+        given: The mapped shipping test expects free shipping at 5000 cents.
+        when: The application charges 500 cents at that exact threshold.
+        then: The report shows the native assertion under the threshold ID.
+      missing-check:
+        given: A scenario has no mapping.
+        when: The developer runs the checks.
+        then: The scenario's result list is empty.
+      undiscovered-method:
+        given: A mapping names a public helper that the test runner does not discover.
+        when: The suite runs.
+        then: The helper is recorded as not_run.
+
+  report-missing-tags:
+    promise: List absent required tags by scenario ID in missing_tags only when any are missing.
+    scenarios:
+      missing-ui:
+        given: A scenario requires ui but its test provides UI.
+        when: The test passes.
+        then: The report lists ui as missing for that scenario.
+
+  determine-fulfillment:
+    promise: Report incomplete if a spec is missing, a required suite cannot start,
+      an unmapped test fails or a mapped result is skipped or absent. For a complete
+      run, report fulfilled if coverage is full and all mapped tests passed.
+      Otherwise report unfulfilled.
+    scenarios:
+      all-passed:
+        given: Every scenario is covered.
+        when: All tests pass.
+        then: The verdict is fulfilled.
+      covered-failure:
+        given: Every scenario is covered.
+        when: A mapped assertion fails.
+        then: The verdict is unfulfilled.
+      uncovered-child:
+        given: A child scenario has no mapping.
+        when: All tests pass.
+        then: The verdict is unfulfilled.
+      missing-result:
+        given: A mapped test is absent from this run.
+        when: The remaining tests pass.
+        then: The verdict is incomplete.
+      skipped-check:
+        given: A mapped test is skipped.
+        when: All other tests pass.
+        then: The verdict is incomplete.
+      unmapped-failure:
+        given: All mapped tests pass.
+        when: An unmapped test fails in a required suite.
+        then: The verdict is incomplete.
+      suite-cannot-start:
+        given: A required test file cannot load.
+        when: The developer runs the checks.
+        then: The verdict is incomplete.
+      missing-spec:
+        given: A referenced spec is missing.
+        when: The developer runs the checks.
+        then: The verdict is incomplete.
+
+  write-report:
+    promise: Invalidate .obligated/report.json before loading the checker.
+      Write only this run's report there, relative to the project root.
+    scenarios:
+      checker-cannot-start:
+        given: The last run was fulfilled.
+        when: The checker fails to load.
+        then: The previous report is absent.
+
+  signal-start-failure:
+    promise: The check command exits zero only for a fulfilled run.
+    scenarios:
+      unmapped-failure:
+        given: All mapped tests pass.
+        when: Another test fails.
+        then: The command exits nonzero.

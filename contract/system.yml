@@ -1,67 +1,36 @@
 id: obligated
 system: Obligated
-responsibility: >-
-  Let a project owner define what a system must do and verify that it keeps
-  the same promises when regenerated in another stack.
+responsibility: Help owners connect observable promises to native tests.
 contracts: [contract.yml]
 obligations:
-  regenerate-from-contract:
-    promise: An agent can regenerate the application and its contract enforcement
-      in another stack using only the agreed contracts and the Obligated skill as project inputs.
-    scenarios:
-      change-stack:
-        given: Only contract/ and .agents/skills/obligated/ are present in a fresh project directory.
-        when: An agent regenerates the project in a different stack starting with contract/contract.yml.
-        then: The trial runs the regenerated application and its native checks.
-          The regenerated report shows coverage and the results observed in that run
-          under the original scenario IDs. Without a fresh trial, this scenario is unverified.
-
   install-in-project:
-    promise: A developer can run the Obligated installer from their project root
-      to add the enforcement contract at contract/contract.yml, an empty contract/system.yml,
-      and the skill at .agents/skills/obligated/SKILL.md. The installer preserves existing
-      project files and tells the developer how to invoke agent setup.
+    promise: From the project root, the installer supplies contract/contract.yml,
+      contract/schema.json, contract/report.schema.json, .agents/skills/obligated/SKILL.md
+      and an empty contract/system.yml wherever they are missing.
     scenarios:
       fresh-install:
-        given: The current project has no Obligated files.
-        when: The developer runs the local installer from the project root.
-        then: The project contains the shipped enforcement contract and skill at their
-          declared paths and an empty contract/system.yml.
+        given: The project has no Obligated files.
+        when: The developer runs the standalone installer.
+        then: The project contains the complete starter set.
       streamed-install:
-        given: The current project has no Obligated files.
-        when: The developer pipes the standalone installer to sh from the project root.
-        then: The project contains the shipped enforcement contract and skill at their
-          declared paths and an empty contract/system.yml.
-      repeat-install:
-        given: All starter files are present and the owner has edited contract/system.yml.
-        when: The developer runs the installer again.
-        then: Every existing project file retains its contents, including the owner's edits.
+        given: The project has no Obligated files.
+        when: The developer pipes the installer to sh.
+        then: The project contains the complete starter set.
       restore-missing-file:
-        given: An installed project is missing .agents/skills/obligated/SKILL.md.
+        given: An installation has lost the Obligated skill.
         when: The developer runs the installer again.
-        then: The skill file at that path matches the copy shipped with the installer.
-
-  set-up-contract-enforcement:
-    promise: Using the installed Obligated skill, an agent can set up enforcement
-      in the project's native test stack and give the developer one command
-      to run the checks again from the project root.
+        then: The missing skill matches the shipped copy.
+  preserve-project-files:
+    promise: Installation leaves existing project files unchanged.
     scenarios:
-      empty-project:
-        given: Obligated is installed, contract/system.yml is empty, and the project
-          has no test stack yet.
-        when: The developer asks the agent to set up enforcement and selects a stack
-          when prompted.
-        then: The agent runs the selected stack's native checks and produces a report for the
-          enforcement contract while contract/system.yml remains empty.
-      existing-project:
-        given: The project has a native test suite and an agreed product scenario
-          with a mapped test.
-        when: The agent sets up enforcement using the existing suite and runs the checks.
-        then: The report includes the enforcement scenarios and the native test result
-          for the agreed product scenario under its original full ID.
-      rerun-from-project-root:
-        given: Setup supplied a command, and a mapped test that passed during setup
-          now fails an assertion.
-        when: The developer runs that command from the project root.
-        then: The new report shows the assertion failure observed by the native runner
-          under the test's original scenario ID.
+      repeat-install:
+        given: The owner has written a product contract.
+        when: The developer runs the installer again.
+        then: The product contract retains its original bytes.
+  reject-mixed-install:
+    promise: A differing framework file stops installation before any files are added.
+    scenarios:
+      older-schema:
+        given: The project has a different schema and lacks the report schema.
+        when: The developer runs the installer.
+        then: Installation stops at the conflicting schema before adding the report schema.
