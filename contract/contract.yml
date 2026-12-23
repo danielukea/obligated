@@ -73,6 +73,11 @@ obligations:
         given: A scenario requires a response matching a listed schema.
         when: The application omits a required field.
         then: The mapped test fails on the missing field.
+      changed-reference:
+        given: The mapped test passes for a response without a byline.
+        when: The owner changes only the path in `specs` to a schema that
+          requires a byline and reruns the checks.
+        then: The same test fails on the missing byline.
 
   check-promised-behavior:
     promise: Each mapped test exercises the behavior it claims to check,

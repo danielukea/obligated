@@ -17,6 +17,10 @@ Write one promise in the owner's words. If one outcome can fail while another st
 
 Use `given` for the starting conditions, `when` for the event, and `then` for one observable result. Make the expected result clear without reading the implementation. Local and streamed installs can each check the complete set of starter files.
 
+- Name who acts and which interface they use. Require evidence from that interface when it matters.
+- For a limit, check the closest allowed and rejected cases.
+- Ask what must stay true across retries, interruptions and concurrent actions.
+
 Map a test only if it exercises the scenario's behavior. If one test covers several scenarios, check each expected outcome.
 
 If a scenario requires an agent, regeneration or an external action, leave it unverified until that action occurs.

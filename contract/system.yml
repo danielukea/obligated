@@ -14,9 +14,10 @@ obligations:
       # tagged behavior and confirm the test claiming that tag fails.
       change-stack:
         given: A fresh project contains only those inputs at their original project paths.
-          The reviewer keeps the original contracts and records both stacks.
+          An independent reviewer keeps the original contracts and records both stacks.
         when: An agent rebuilds the project in another stack starting with contract/contract.yml
-          and the reviewer tries an agreed scenario in the new application.
+          and the reviewer performs the agreed workflow through the interface
+          named in the scenario.
         then: The trial records matching expected and observed results under
           the scenario's original full ID.
 
