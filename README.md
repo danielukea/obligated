@@ -1,13 +1,15 @@
 # Obligated
 
-Obligated is a framework for defining and testing software contracts in any
-language. It borrows the idea of a contract from
-[Impatient Programming (IMP)](https://impatientprogramming.org/rules/).
-A contract is a set of promises backed by executable checks.
+Obligated is a contract for a runnable contract system.
 
-You and your coding agent describe what the system must do in YAML.
-A report links each example in the contract to the tests that ran and the
-results they produced.
+Your product contract defines what your software must do.
+[Obligated](contract/contract.yml) defines what your checker must do.
+You or your coding agent build the checker around your existing test runner.
+For each scenario in the product contract, the checker reports which tests
+cover it and whether they passed.
+
+Obligated draws on [Impatient Programming (IMP)](https://impatientprogramming.org/rules/),
+where a contract is a set of promises backed by executable checks.
 
 [Install](#install) · [Try the Ruby example](docs/usage.md#try-it-with-ruby-and-minitest) · [Schema examples](#schema-examples) · [Read the report](docs/usage.md#read-the-report)
 
@@ -58,19 +60,18 @@ a complete run with full coverage and passing checks.
 
 ## How it works
 
-Your **product contract** (`contract/system.yml`) defines what the system
-promises. Larger projects can split it into child contracts for checkout,
-payments, shipping, and other components.
+Both contracts use the same YAML format.
 
-The **checker has a contract too**. The [enforcement contract](contract/contract.yml)
-defines how to collect results from your test runner, count coverage, and
-report failures. For example, a mapped test that never runs makes the verdict
-`incomplete`.
+- Your **product contract** (`contract/system.yml`) says the shop must quote
+  free shipping on a $50 order.
+- Obligated's **enforcement contract** ([`contract/contract.yml`](contract/contract.yml))
+  says the checker must report `incomplete` if the test mapped to that
+  order never runs.
 
-This separation lets you replace the application, tests, and checker while
-keeping the agreed behavior. If you regenerate a Ruby service in Rust, you can
-map a Cargo test to the same `shop#quote/threshold` ID and compare the two
-reports. You can see whether both versions actually checked the $50 order.
+If you regenerate a Ruby shop in Rust, keep both contracts. Build the new
+checker around `cargo test` and map a Rust test to `shop#quote/threshold`.
+Compare the two reports to see whether both versions checked the $50 order
+and whether both tests passed.
 
 ## Install
 
@@ -95,7 +96,7 @@ project. You might start with a rule about retries or recovery.
 - Retrying a payment with the same request ID never charges the customer twice.
 - A worker can acknowledge a live lease after the queue restarts.
 
-You'll need to connect your test runner once per project. Follow the
+Implement the checker once per project. Follow the
 [usage guide](docs/usage.md) or give your coding agent this prompt.
 
 > Implement the checker described in `contract/contract.yml` using our
