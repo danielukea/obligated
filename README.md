@@ -1,40 +1,28 @@
 # Obligated
 
-Obligated is a contract framework for software built with coding agents.
-You describe what your system must do in YAML and link each example to
-a test in your project's own language.
+Obligated is a framework for defining and testing software contracts in any
+language. You and your coding agent describe what the system must do in YAML.
+A report links each example in the contract to the tests that ran and the
+results they produced.
 
-A passing test suite can still miss a requirement. Obligated lets you review
-each promise alongside its test results and see which promises have no tests.
-If you rewrite the application in another language, keep the contract and
-compare both implementations using the same scenario IDs.
+[Install](#install) · [Try the Ruby example](docs/usage.md#try-it-with-ruby-and-minitest) · [Read the report](docs/usage.md#read-the-report)
 
-## Install
+## Why Obligated?
 
-Run these commands from **your project's root** with Git, Ruby, and a POSIX shell.
+Suppose you ask an agent to add free shipping on orders of $50 or more.
+It writes the feature and tests orders above and below the threshold.
+Both tests pass. A customer spends exactly $50 and still pays for shipping.
 
-```sh
-src=$(mktemp -d)
-git clone --depth 1 https://github.com/danielukea/obligated.git "$src"
-ruby "$src/script/installer.rb" > "$src/install.sh"
-sh "$src/install.sh"
-```
-
-This adds the [authoring skill](.agents/skills/obligated/SKILL.md), the
-[enforcement contract](contract/contract.yml), both schemas, and an empty
-`contract/system.yml`. Reinstalling preserves your product contract.
+With Obligated, you can agree on the exact $50 case before the agent writes
+any code. Commit that example alongside the application. It appears in every
+contract report, even when no test checks it. If a later refactor drops the
+test, the gap shows up again.
 
 ## Write an obligation
 
-An **obligation** is one promise a caller can verify.
-
-- Retrying a payment with the same request ID never charges the customer twice.
-- A worker can acknowledge a live lease after the queue restarts.
-- Orders of $50 or more ship free.
-
-A **scenario** makes the promise concrete. For free shipping, the interesting
-case is exactly $50. Add this to an empty `contract/system.yml` or ask your
-agent to draft a contract using the `obligated` skill.
+An **obligation** is one promise a caller can verify. A **scenario** describes
+a starting condition, an action, and the result the caller should observe.
+Here's the shipping rule in `contract/system.yml`.
 
 ```yaml
 id: shop
@@ -50,19 +38,71 @@ obligations:
         then: The shipping charge is zero.
 ```
 
+The scenario has a stable ID, `shop#quote/threshold`. A **mapping** connects
+that ID to a test in your existing suite, such as
+`ShippingTest#test_free_at_threshold`.
+
+| What happened | Coverage | Verdict |
+| --- | --- | --- |
+| The suite passes, but no test maps to the $50 case | 0/1 | `unfulfilled` |
+| The new test finds a $5 shipping charge | 1/1 | `unfulfilled` |
+| You fix the comparison and the test passes | 1/1 | `fulfilled` |
+
+**Coverage** tells you which scenarios have tests. **Fulfillment** tells you
+whether those checks passed across the whole contract. A failing test still
+covers its scenario.
+
+## How it works
+
+Your **product contract** (`contract/system.yml`) defines what the system
+promises. Larger projects can split it into child contracts for checkout,
+payments, shipping, and other components.
+
+The **checker has a contract too**. The [enforcement contract](contract/contract.yml)
+defines how to collect results from your test runner, count coverage, and
+report failures. For example, a mapped test that never runs makes the verdict
+`incomplete`.
+
+This separation lets you replace the application, tests, and checker while
+keeping the agreed behavior. If you regenerate a Ruby service in Rust, you can
+map a Cargo test to the same `shop#quote/threshold` ID and compare the two
+reports. You can see whether both versions actually checked the $50 order.
+
+## Install
+
+From **your project's root**, run the following with Git, Ruby, and a POSIX shell.
+
+```sh
+src=$(mktemp -d)
+git clone --depth 1 https://github.com/danielukea/obligated.git "$src"
+ruby "$src/script/installer.rb" > "$src/install.sh"
+sh "$src/install.sh"
+```
+
+The installer adds the [authoring skill](.agents/skills/obligated/SKILL.md),
+the enforcement contract, and the [contract](contract/schema.json) and
+[report](contract/report.schema.json) schemas. It creates an empty
+`contract/system.yml` if you don't already have one.
+
 ## Connect your tests
 
-The installer supplies the rules for checking a contract. To connect them
-to your test runner, follow the [usage guide](docs/usage.md) or ask your agent
-to set up the checks.
+Copy the shipping example into `contract/system.yml` or ask your agent to use
+the `obligated` skill to draft a rule for your project. You might start with a
+rule about retries or recovery.
 
-> Implement `contract/contract.yml` using our existing test runner. Map
-> `shop#quote/threshold` to a test that requests a quote at 5000 cents and
-> checks for zero shipping. Run the full suite and show me the report and
-> the command to repeat the check.
+- Retrying a payment with the same request ID never charges the customer twice.
+- A worker can acknowledge a live lease after the queue restarts.
 
-Check `.obligated/report.json` for the result. If the shop charges for shipping
-at $50, you'll see **1/1 covered, unfulfilled**. The test covered the scenario
-and caught a violation.
+You'll need to connect your test runner once per project. Follow the
+[usage guide](docs/usage.md) or give your coding agent this prompt.
 
-[Reading the report](docs/usage.md#read-the-report) · [How Obligated tests itself](contract/README.md)
+> Implement the checker described in `contract/contract.yml` using our
+> existing test runner. Map the scenarios in `contract/system.yml` to tests
+> that verify their outcomes. Flag any missing tests. Run the full suite
+> and show me the report and the command to repeat the check.
+
+Commit the contract, tests, and mappings together. Review
+`.obligated/report.json` after each run. When a promise changes, check that
+the mapped assertions still express what you mean.
+
+[How Obligated tests itself](contract/README.md)
