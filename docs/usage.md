@@ -26,14 +26,16 @@ to your project's `.gitignore`.
 
 ## Try it with Ruby and Minitest
 
-This example uses Ruby 3.1+ and the checker from the Obligated checkout.
-Use a fresh project with the shipping contract above. In the same shell
-as the installation commands, `$src` points to the checkout.
+This example uses Ruby 3.1+ and Obligated's [reference checker](../test/check.rb).
+In a fresh project with the shipping contract above, download the three
+checker files for this example.
 
 ```sh
 gem install minitest json_schemer
 mkdir -p test
-cp "$src/test/check.rb" "$src/test/contract_graph.rb" "$src/test/contract_report.rb" test/
+for file in check.rb contract_graph.rb contract_report.rb; do
+  curl -fsSL "https://raw.githubusercontent.com/danielukea/obligated/main/test/$file" -o "test/$file"
+done
 ```
 
 Create `shipping.rb`.

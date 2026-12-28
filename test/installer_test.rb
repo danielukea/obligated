@@ -8,7 +8,7 @@ class InstallerTest < Minitest::Test
 
   def setup
     @project = Dir.mktmpdir
-    @script, = capture_io { load File.join(ROOT, "script/installer.rb") }
+    @script = File.binread(File.join(ROOT, "install.sh"))
   end
 
   def teardown
@@ -33,6 +33,11 @@ class InstallerTest < Minitest::Test
       assert_equal File.binread(File.join(ROOT, path)), File.binread(File.join(@project, path)), path
     end
     assert_empty File.binread(File.join(@project, "contract/system.yml"))
+  end
+
+  def test_installer_is_current
+    generated, = capture_io { load File.join(ROOT, "script/installer.rb") }
+    assert_equal generated.b, @script, "Run ruby script/installer.rb > install.sh"
   end
 
   def test_fresh

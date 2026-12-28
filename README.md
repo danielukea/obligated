@@ -70,19 +70,17 @@ reports. You can see whether both versions actually checked the $50 order.
 
 ## Install
 
-From **your project's root**, run the following with Git, Ruby, and a POSIX shell.
+Run this from your project's root.
 
 ```sh
-src=$(mktemp -d)
-git clone --depth 1 https://github.com/danielukea/obligated.git "$src"
-ruby "$src/script/installer.rb" > "$src/install.sh"
-sh "$src/install.sh"
+curl -fsSL https://raw.githubusercontent.com/danielukea/obligated/main/install.sh | sh
 ```
 
-The installer adds the [authoring skill](.agents/skills/obligated/SKILL.md),
+The [standalone installer](install.sh) adds the [authoring skill](.agents/skills/obligated/SKILL.md),
 the enforcement contract, and the [contract](contract/schema.json) and
-[report](contract/report.schema.json) schemas. It creates an empty
-`contract/system.yml` if you don't already have one.
+[report](contract/report.schema.json) schemas. It creates `contract/system.yml`
+only if it's missing. You can also download and inspect the script before
+running `sh install.sh`.
 
 ## Connect your tests
 
