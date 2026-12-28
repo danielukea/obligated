@@ -5,9 +5,11 @@
 In a consuming project, start with an empty `system.yml`. Include only the
 child contracts whose scenarios you want counted in product coverage.
 
-The [installer](../script/installer.rb) uses `contract.yml`, the
+The [installer generator](../script/installer.rb) reads `contract.yml`, the
 [contract schema](schema.json), the [report schema](report.schema.json) and
-the [authoring skill](../.agents/skills/obligated/SKILL.md) directly.
+the [authoring skill](../.agents/skills/obligated/SKILL.md).
+After changing any of these files, run `ruby script/installer.rb > install.sh`
+from the repository root and commit the updated [installer](../install.sh).
 
 [Mappings](../test/mappings.rb) associate full scenario IDs with Minitest
 test names. [The reporter](../test/contract_report.rb) receives results from
