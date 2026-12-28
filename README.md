@@ -1,18 +1,40 @@
 # Obligated
 
-Write down what a caller can rely on. Connect each example to a native test so
-you can see which promises have evidence and what happened on the last run.
+Obligated is a contract framework for software built with coding agents.
+You describe what your system must do in YAML and link each example to
+a test in your project's own language.
 
-## Start with one obligation
+A passing test suite can still miss a requirement. Obligated lets you review
+each promise alongside its test results and see which promises have no tests.
+If you rewrite the application in another language, keep the contract and
+compare both implementations using the same scenario IDs.
 
-Build the standalone installer in this checkout with
-`ruby script/installer.rb > install.sh`. From your project root, run
-`sh /path/to/install.sh`. The installer preserves your product contract.
-It stops if an existing framework file differs from the shipped copy.
+## Install
 
-Ask your agent to use the [Obligated skill](.agents/skills/obligated/SKILL.md)
-to write a promise in `contract/system.yml`. For example, a shipping calculator
-might start with this contract.
+Run these commands from **your project's root** with Git, Ruby, and a POSIX shell.
+
+```sh
+src=$(mktemp -d)
+git clone --depth 1 https://github.com/danielukea/obligated.git "$src"
+ruby "$src/script/installer.rb" > "$src/install.sh"
+sh "$src/install.sh"
+```
+
+This adds the [authoring skill](.agents/skills/obligated/SKILL.md), the
+[enforcement contract](contract/contract.yml), both schemas, and an empty
+`contract/system.yml`. Reinstalling preserves your product contract.
+
+## Write an obligation
+
+An **obligation** is one promise a caller can verify.
+
+- Retrying a payment with the same request ID never charges the customer twice.
+- A worker can acknowledge a live lease after the queue restarts.
+- Orders of $50 or more ship free.
+
+A **scenario** makes the promise concrete. For free shipping, the interesting
+case is exactly $50. Add this to an empty `contract/system.yml` or ask your
+agent to draft a contract using the `obligated` skill.
 
 ```yaml
 id: shop
@@ -20,30 +42,27 @@ system: Shop
 responsibility: Quote shipping charges in cents.
 obligations:
   quote:
-    promise: Orders of at least 5000 cents qualify for free shipping.
+    promise: Orders with a subtotal of at least 5000 cents ship free.
     scenarios:
       threshold:
-        given: An order subtotal of exactly 5000 cents.
+        given: The order subtotal is exactly 5000 cents.
         when: The shopper requests a shipping quote.
         then: The shipping charge is zero.
 ```
 
 ## Connect your tests
 
-The installer supplies contracts, schemas and the skill. To run checks, ask
-your agent to implement [contract/contract.yml](contract/contract.yml) with
-your existing test runner. Map `shop#quote/threshold` to a test that actually
-requests a quote at 5000 cents. Keep the normal suite running, including tests
-without mappings. Ignore `.obligated/report.json` in Git.
+The installer supplies the rules for checking a contract. To connect them
+to your test runner, follow the [usage guide](docs/usage.md) or ask your agent
+to set up the checks.
 
-An unmapped scenario gives **0/1 covered**. If its test runs and fails,
-the result is **1/1 covered, unfulfilled**. When you change a promise, review
-the assertion too. A stable ID alone cannot tell you whether the test still
-checks the right outcome.
+> Implement `contract/contract.yml` using our existing test runner. Map
+> `shop#quote/threshold` to a test that requests a quote at 5000 cents and
+> checks for zero shipping. Run the full suite and show me the report and
+> the command to repeat the check.
 
-## Develop Obligated
+Check `.obligated/report.json` for the result. If the shop charges for shipping
+at $50, you'll see **1/1 covered, unfulfilled**. The test covered the scenario
+and caught a violation.
 
-Install Ruby 3.1+, Minitest and `json_schemer`. Run `ruby test/check.rb --validate`
-to check the definitions or `ruby test/check.rb` to run the suite and write the
-[report](contract/report.schema.json). See [our contracts](contract/README.md)
-for how this repository uses its own checker.
+[Reading the report](docs/usage.md#read-the-report) · [How Obligated tests itself](contract/README.md)
